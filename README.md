@@ -36,7 +36,7 @@ See [PLAN.md](PLAN.md) for the full architecture and engineering plan.
 - [x] Phase 1: MediaPipe 21-landmark tracker + custom anatomical rig renderer + Desktop GUI
 - [x] Phase 2: Geometric gesture classifier, temporal debouncing & live HUD
 - [x] Phase 3: Configurable Desktop / OS gesture controller (`pynput`)
-- [ ] Phase 4: Static image test suite & CLI packaging
+- [x] Phase 4: Static image test suite & CLI packaging (`pyproject.toml`)
 
 ---
 
@@ -54,21 +54,24 @@ python -m venv .venv
 # macOS / Linux:
 # source .venv/bin/activate
 
-# Install dependencies
-pip install -r requirements.txt
+# Install PalmRig (editable) + dependencies
+pip install -e .
 
-# Launch the desktop GUI (with configurable Local & scrcpy camera settings)
-PYTHONPATH=src python -m palmrig.gui
+# Launch the desktop GUI (with configurable Local & scrcpy camera settings + OS Control)
+palmrig-gui
 
 # Or via CLI:
 # Default: local machine webcam
-PYTHONPATH=src python -m palmrig.main
+palmrig
+
+# Arm Phase 3 OS control (mouse / scroll / keys)
+palmrig --control
 
 # Connected Android device camera via scrcpy_with_adb
-PYTHONPATH=src python -m palmrig.main --scrcpy
+palmrig --scrcpy
 # Optional scrcpy flags:
-# PYTHONPATH=src python -m palmrig.main --scrcpy --scrcpy-facing back --scrcpy-size 1280x720 --scrcpy-fps 30
-# PYTHONPATH=src python -m palmrig.main --scrcpy-list
+# palmrig --scrcpy --scrcpy-facing back --scrcpy-size 1280x720 --scrcpy-fps 30
+# palmrig --scrcpy-list
 ```
 
 ---
