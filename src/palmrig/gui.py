@@ -1,4 +1,4 @@
-"""Tkinter desktop GUI for PalmRig with configurable local & scrcpy camera sources."""
+"""Minimal, responsive floating-HUD Tkinter GUI for PalmRig."""
 
 from __future__ import annotations
 
@@ -21,11 +21,12 @@ from .paths import app_dir
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
 
-BG_DARK = "#111318"
-BG_PANEL = "#181C24"
-BG_INPUT = "#222733"
-FG_TEXT = "#E8ECF2"
-FG_MUTED = "#98A2B3"
+BG_DARK = "#0E1015"
+BG_GLASS = "#161A23"
+BG_ELEVATED = "#202634"
+BORDER_SUBTLE = "#2B3242"
+FG_TEXT = "#F0F3F8"
+FG_MUTED = "#94A0B4"
 ACCENT_GOLD = "#FFC800"
 ACCENT_DARK = "#111318"
 STATUS_OK = "#3CCB7F"
@@ -33,17 +34,18 @@ STATUS_ERR = "#F97066"
 
 
 class PalmRigGUI(tk.Tk):
-    """Desktop GUI for live hand tracking and scrcpy configuration."""
+    """Minimal, responsive desktop GUI with full-bleed canvas and collapsible drawer."""
 
     def __init__(self) -> None:
         super().__init__()
         self.title("PalmRig — Hand Tracker & Anatomical Rig HUD")
-        self.geometry("1160x720")
-        self.minsize(960, 620)
+        self.geometry("1220x740")
+        self.minsize(820, 560)
         self.configure(bg=BG_DARK)
 
         self._cfg = load_config()
         self._running = False
+        self._drawer_open = True
         self._stop_event = threading.Event()
         self._worker: threading.Thread | None = None
         self._photo_ref: ImageTk.PhotoImage | None = None
@@ -54,23 +56,22 @@ class PalmRigGUI(tk.Tk):
         self._init_styles()
         self._init_vars()
         self._build_layout()
-        self._toggle_source_fields()
+        self._refresh_source_ui()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _init_styles(self) -> None:
         style = ttk.Style(self)
         style.theme_use("clam")
-        style.configure("TFrame", background=BG_PANEL)
-        style.configure("Dark.TFrame", background=BG_DARK)
-        style.configure("TLabel", background=BG_PANEL, foreground=FG_TEXT, font=("Segoe UI", 9))
-        style.configure("Header.TLabel", background=BG_PANEL, foreground=ACCENT_GOLD, font=("Segoe UI", 10, "bold"))
-        style.configure("Muted.TLabel", background=BG_PANEL, foreground=FG_MUTED, font=("Segoe UI", 8))
-        style.configure("TRadiobutton", background=BG_PANEL, foreground=FG_TEXT, font=("Segoe UI", 9))
-        style.configure("TCheckbutton", background=BG_PANEL, foreground=FG_TEXT, font=("Segoe UI", 9))
+        style.configure("Glass.TFrame", background=BG_GLASS)
+        style.configure("TLabel", background=BG_GLASS, foreground=FG_TEXT, font=("Segoe UI", 9))
+        style.configure("Header.TLabel", background=BG_GLASS, foreground=ACCENT_GOLD, font=("Segoe UI", 9, "bold"))
+        style.configure("Muted.TLabel", background=BG_GLASS, foreground=FG_MUTED, font=("Segoe UI", 8))
+        style.configure("TCheckbutton", background=BG_GLASS, foreground=FG_TEXT, font=("Segoe UI", 9))
+        style.configure("TRadiobutton", background=BG_GLASS, foreground=FG_TEXT, font=("Segoe UI", 9))
         style.configure(
             "TCombobox",
-            fieldbackground=BG_INPUT,
-            background=BG_INPUT,
+            fieldbackground=BG_ELEVATED,
+            background=BG_ELEVATED,
             foreground=FG_TEXT,
         )
 
@@ -90,212 +91,364 @@ class PalmRigGUI(tk.Tk):
         self.var_scrcpy_fps = tk.IntVar(value=self._cfg.scrcpy.camera_fps)
         self.var_scrcpy_extra = tk.StringVar(value=self._cfg.scrcpy.extra_args)
 
-        self.var_status = tk.StringVar(value="Idle — choose a camera source and click Start Tracking.")
-        self.var_metrics = tk.StringVar(value="FPS: 0.0  |  Hands: 0")
+        self.var_pill_meta = tk.StringVar(value="Idle  ·  0.0 FPS")
+        self.var_pill_os = tk.StringVar(value="OS: ARMED" if self._cfg.actions.enabled else "OS: DISARMED")
+        self.var_detect_msg = tk.StringVar(value="Ready to detect Android cameras.")
+        self.var_binding_summary = tk.StringVar(value=self._format_binding_summary())
 
     def _build_layout(self) -> None:
-        container = tk.Frame(self, bg=BG_DARK)
-        container.pack(fill=tk.BOTH, expand=True, padx=10, pady=(10, 4))
-
-        # Left: Video preview
-        preview_frame = tk.Frame(container, bg=BG_DARK, highlightbackground="#2A303E", highlightthickness=1)
-        preview_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
-
+        # 1. Full-bleed responsive camera viewport
         self.canvas_label = tk.Label(
-            preview_frame,
+            self,
             bg=BG_DARK,
             fg=FG_MUTED,
-            text="PalmRig Preview\n\nSelect Local Webcam or Android (scrcpy)\nand press Start Tracking.",
-            font=("Segoe UI", 12),
+            text="PalmRig\n\nClick Start below to begin tracking",
+            font=("Segoe UI", 13),
         )
-        self.canvas_label.pack(fill=tk.BOTH, expand=True)
+        self.canvas_label.place(relx=0.0, rely=0.0, relwidth=1.0, relheight=1.0)
 
-        # Right: Controls sidebar
-        sidebar = tk.Frame(container, bg=BG_PANEL, width=340, padx=14, pady=12)
-        sidebar.pack(side=tk.RIGHT, fill=tk.Y)
-        sidebar.pack_propagate(False)
+        # 2. Top-left floating status pill
+        self.top_pill = tk.Frame(
+            self,
+            bg=BG_GLASS,
+            highlightbackground=ACCENT_GOLD,
+            highlightthickness=1,
+            padx=14,
+            pady=7,
+        )
+        self.top_pill.place(x=16, y=16, anchor="nw")
 
-        ttk.Label(sidebar, text="CAMERA SOURCE", style="Header.TLabel").pack(anchor="w")
-        src_row = ttk.Frame(sidebar)
-        src_row.pack(fill=tk.X, pady=(4, 10))
-        ttk.Radiobutton(
-            src_row,
-            text="Local Webcam",
-            variable=self.var_source,
-            value="local",
-            command=self._toggle_source_fields,
-        ).pack(side=tk.LEFT, padx=(0, 14))
-        ttk.Radiobutton(
-            src_row,
-            text="Android (scrcpy)",
-            variable=self.var_source,
-            value="scrcpy",
-            command=self._toggle_source_fields,
+        tk.Label(self.top_pill, text="●", bg=BG_GLASS, fg=ACCENT_GOLD, font=("Segoe UI", 10)).pack(side=tk.LEFT)
+        tk.Label(self.top_pill, text=" PalmRig", bg=BG_GLASS, fg=FG_TEXT, font=("Segoe UI", 10, "bold")).pack(
+            side=tk.LEFT, padx=(2, 10)
+        )
+        self.lbl_meta = tk.Label(self.top_pill, textvariable=self.var_pill_meta, bg=BG_GLASS, fg=FG_MUTED, font=("Segoe UI", 9))
+        self.lbl_meta.pack(side=tk.LEFT, padx=(0, 10))
+        self.lbl_os = tk.Label(
+            self.top_pill,
+            textvariable=self.var_pill_os,
+            bg=BG_GLASS,
+            fg=STATUS_OK if self.var_arm_control.get() else FG_MUTED,
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.lbl_os.pack(side=tk.LEFT)
+
+        # 3. Bottom-center compact floating control dock
+        self.dock = tk.Frame(
+            self,
+            bg=BG_GLASS,
+            highlightbackground=BORDER_SUBTLE,
+            highlightthickness=1,
+            padx=8,
+            pady=6,
+        )
+        self.dock.place(relx=0.5, rely=1.0, y=-18, anchor="s")
+
+        self.btn_dock_source = tk.Button(
+            self.dock,
+            text="Source: Webcam",
+            command=self._cycle_source,
+            bg=BG_ELEVATED,
+            fg=FG_TEXT,
+            activebackground="#2B3242",
+            activeforeground=FG_TEXT,
+            font=("Segoe UI", 9),
+            relief=tk.FLAT,
+            padx=12,
+            pady=6,
+            cursor="hand2",
+        )
+        self.btn_dock_source.pack(side=tk.LEFT, padx=(0, 6))
+
+        self.btn_start = tk.Button(
+            self.dock,
+            text="Start",
+            command=self._toggle_tracking,
+            bg=ACCENT_GOLD,
+            fg=ACCENT_DARK,
+            activebackground="#FFD633",
+            activeforeground=ACCENT_DARK,
+            font=("Segoe UI", 9, "bold"),
+            relief=tk.FLAT,
+            padx=18,
+            pady=6,
+            cursor="hand2",
+        )
+        self.btn_start.pack(side=tk.LEFT, padx=(0, 6))
+
+        self.btn_dock_arm = tk.Button(
+            self.dock,
+            text="Arm OS",
+            command=self._toggle_arm_from_dock,
+            bg=BG_ELEVATED,
+            fg=FG_TEXT,
+            activebackground="#2B3242",
+            activeforeground=FG_TEXT,
+            font=("Segoe UI", 9),
+            relief=tk.FLAT,
+            padx=12,
+            pady=6,
+            cursor="hand2",
+        )
+        self.btn_dock_arm.pack(side=tk.LEFT, padx=(0, 6))
+
+        tk.Button(
+            self.dock,
+            text="Bindings",
+            command=self._open_binding_editor,
+            bg=BG_ELEVATED,
+            fg=FG_TEXT,
+            activebackground="#2B3242",
+            activeforeground=FG_TEXT,
+            font=("Segoe UI", 9),
+            relief=tk.FLAT,
+            padx=12,
+            pady=6,
+            cursor="hand2",
         ).pack(side=tk.LEFT)
 
-        # Local Webcam section
-        self.local_frame = ttk.Frame(sidebar)
-        self.local_frame.pack(fill=tk.X, pady=(0, 10))
-        ttk.Label(self.local_frame, text="Local Camera Index:").pack(side=tk.LEFT)
+        # 4. Top-right collapsed pill (shown when drawer is collapsed)
+        self.collapsed_btn = tk.Button(
+            self,
+            text="Controls <",
+            command=self._toggle_drawer,
+            bg=BG_GLASS,
+            fg=ACCENT_GOLD,
+            activebackground=BG_ELEVATED,
+            activeforeground=ACCENT_GOLD,
+            font=("Segoe UI", 9, "bold"),
+            relief=tk.FLAT,
+            highlightbackground=BORDER_SUBTLE,
+            highlightthickness=1,
+            padx=12,
+            pady=6,
+            cursor="hand2",
+        )
+
+        # 5. Right collapsible floating drawer
+        self.drawer = tk.Frame(
+            self,
+            bg=BG_GLASS,
+            highlightbackground=BORDER_SUBTLE,
+            highlightthickness=1,
+            width=308,
+            padx=14,
+            pady=12,
+        )
+        self.drawer.place(relx=1.0, rely=0.0, x=-16, y=16, anchor="ne")
+        self._build_drawer_contents()
+
+    def _build_drawer_contents(self) -> None:
+        header = tk.Frame(self.drawer, bg=BG_GLASS)
+        header.pack(fill=tk.X, pady=(0, 10))
+        tk.Label(header, text="CONTROLS", bg=BG_GLASS, fg=ACCENT_GOLD, font=("Segoe UI", 9, "bold")).pack(side=tk.LEFT)
+        tk.Button(
+            header,
+            text=">",
+            command=self._toggle_drawer,
+            bg=BG_ELEVATED,
+            fg=FG_MUTED,
+            relief=tk.FLAT,
+            width=3,
+            cursor="hand2",
+        ).pack(side=tk.RIGHT)
+
+        # Segmented Source Selector
+        ttk.Label(self.drawer, text="Camera Source", style="Muted.TLabel").pack(anchor="w", pady=(0, 4))
+        seg = tk.Frame(self.drawer, bg=BG_ELEVATED, padx=3, pady=3)
+        seg.pack(fill=tk.X, pady=(0, 10))
+        self.btn_seg_local = tk.Button(
+            seg,
+            text="Webcam",
+            command=lambda: self._set_source("local"),
+            font=("Segoe UI", 9, "bold"),
+            relief=tk.FLAT,
+            pady=4,
+            cursor="hand2",
+        )
+        self.btn_seg_local.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.btn_seg_scrcpy = tk.Button(
+            seg,
+            text="scrcpy",
+            command=lambda: self._set_source("scrcpy"),
+            font=("Segoe UI", 9, "bold"),
+            relief=tk.FLAT,
+            pady=4,
+            cursor="hand2",
+        )
+        self.btn_seg_scrcpy.pack(side=tk.RIGHT, fill=tk.X, expand=True)
+
+        # Source-specific compact settings container
+        self.source_opts = ttk.Frame(self.drawer, style="Glass.TFrame")
+        self.source_opts.pack(fill=tk.X, pady=(0, 8))
+
+        self.local_opts = ttk.Frame(self.source_opts, style="Glass.TFrame")
+        ttk.Label(self.local_opts, text="Camera Index:").pack(side=tk.LEFT)
         tk.Spinbox(
-            self.local_frame,
+            self.local_opts,
             from_=0,
             to=9,
             width=5,
             textvariable=self.var_local_cam,
-            bg=BG_INPUT,
+            bg=BG_ELEVATED,
             fg=FG_TEXT,
-            buttonbackground=BG_INPUT,
+            buttonbackground=BG_ELEVATED,
             relief=tk.FLAT,
         ).pack(side=tk.RIGHT)
 
-        # scrcpy Configuration section
-        ttk.Label(sidebar, text="SCRCPY CONFIGURATION", style="Header.TLabel").pack(anchor="w", pady=(4, 4))
-        self.scrcpy_frame = ttk.Frame(sidebar)
-        self.scrcpy_frame.pack(fill=tk.X, pady=(0, 10))
-
-        ttk.Label(self.scrcpy_frame, text="scrcpy.exe Path:", style="Muted.TLabel").pack(anchor="w")
-        path_row = ttk.Frame(self.scrcpy_frame)
-        path_row.pack(fill=tk.X, pady=(2, 6))
-        self.ent_scrcpy_path = tk.Entry(
-            path_row, textvariable=self.var_scrcpy_path, bg=BG_INPUT, fg=FG_TEXT, insertbackground=FG_TEXT, relief=tk.FLAT
-        )
-        self.ent_scrcpy_path.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=3)
-        self.btn_browse = tk.Button(
-            path_row, text="...", width=3, command=self._browse_scrcpy, bg="#2A303E", fg=FG_TEXT, relief=tk.FLAT
-        )
-        self.btn_browse.pack(side=tk.RIGHT, padx=(4, 0))
-
-        grid = ttk.Frame(self.scrcpy_frame)
-        grid.pack(fill=tk.X, pady=2)
+        self.scrcpy_opts = ttk.Frame(self.source_opts, style="Glass.TFrame")
+        grid = ttk.Frame(self.scrcpy_opts, style="Glass.TFrame")
+        grid.pack(fill=tk.X)
         grid.columnconfigure(1, weight=1)
 
-        ttk.Label(grid, text="Facing:").grid(row=0, column=0, sticky="w", pady=3)
-        self.cmb_facing = ttk.Combobox(
+        ttk.Label(grid, text="Facing:").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Combobox(
             grid, textvariable=self.var_scrcpy_facing, values=("front", "back", "external"), state="readonly"
-        )
-        self.cmb_facing.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=3)
+        ).grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=2)
 
-        ttk.Label(grid, text="Camera ID:").grid(row=1, column=0, sticky="w", pady=3)
-        self.ent_cam_id = tk.Entry(
-            grid, textvariable=self.var_scrcpy_id, bg=BG_INPUT, fg=FG_TEXT, insertbackground=FG_TEXT, relief=tk.FLAT
+        ttk.Label(grid, text="Size / FPS:").grid(row=1, column=0, sticky="w", pady=2)
+        sf_row = ttk.Frame(grid, style="Glass.TFrame")
+        sf_row.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=2)
+        ttk.Combobox(sf_row, textvariable=self.var_scrcpy_size, values=("auto", "1280x720", "1920x1080", "640x480"), width=10).pack(
+            side=tk.LEFT, fill=tk.X, expand=True
         )
-        self.ent_cam_id.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=3, ipady=2)
-
-        ttk.Label(grid, text="Resolution:").grid(row=2, column=0, sticky="w", pady=3)
-        self.cmb_size = ttk.Combobox(
-            grid, textvariable=self.var_scrcpy_size, values=("auto", "1280x720", "1920x1080", "640x480")
+        ttk.Combobox(sf_row, textvariable=self.var_scrcpy_fps, values=(30, 24, 15, 60), width=4).pack(
+            side=tk.RIGHT, padx=(4, 0)
         )
-        self.cmb_size.grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=3)
 
-        ttk.Label(grid, text="FPS:").grid(row=3, column=0, sticky="w", pady=3)
-        self.cmb_fps = ttk.Combobox(grid, textvariable=self.var_scrcpy_fps, values=(30, 24, 15, 60))
-        self.cmb_fps.grid(row=3, column=1, sticky="ew", padx=(8, 0), pady=3)
+        ttk.Label(grid, text="Cam ID:").grid(row=2, column=0, sticky="w", pady=2)
+        tk.Entry(
+            grid, textvariable=self.var_scrcpy_id, bg=BG_ELEVATED, fg=FG_TEXT, insertbackground=FG_TEXT, relief=tk.FLAT
+        ).grid(row=2, column=1, sticky="ew", padx=(8, 0), pady=2, ipady=2)
 
-        ttk.Label(grid, text="Extra Args:").grid(row=4, column=0, sticky="w", pady=3)
-        self.ent_extra = tk.Entry(
-            grid, textvariable=self.var_scrcpy_extra, bg=BG_INPUT, fg=FG_TEXT, insertbackground=FG_TEXT, relief=tk.FLAT
-        )
-        self.ent_extra.grid(row=4, column=1, sticky="ew", padx=(8, 0), pady=3, ipady=2)
+        ttk.Label(grid, text="scrcpy:").grid(row=3, column=0, sticky="w", pady=2)
+        path_row = ttk.Frame(grid, style="Glass.TFrame")
+        path_row.grid(row=3, column=1, sticky="ew", padx=(8, 0), pady=2)
+        tk.Entry(
+            path_row, textvariable=self.var_scrcpy_path, bg=BG_ELEVATED, fg=FG_TEXT, insertbackground=FG_TEXT, relief=tk.FLAT
+        ).pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=2)
+        tk.Button(
+            path_row, text="...", width=3, command=self._browse_scrcpy, bg=BG_ELEVATED, fg=FG_TEXT, relief=tk.FLAT
+        ).pack(side=tk.RIGHT, padx=(4, 0))
+
+        ttk.Label(grid, text="Extra:").grid(row=4, column=0, sticky="w", pady=2)
+        tk.Entry(
+            grid, textvariable=self.var_scrcpy_extra, bg=BG_ELEVATED, fg=FG_TEXT, insertbackground=FG_TEXT, relief=tk.FLAT
+        ).grid(row=4, column=1, sticky="ew", padx=(8, 0), pady=2, ipady=2)
 
         self.btn_detect = tk.Button(
-            self.scrcpy_frame,
+            self.scrcpy_opts,
             text="Detect Android Cameras",
             command=self._detect_scrcpy_cameras,
-            bg="#2A303E",
+            bg=BG_ELEVATED,
             fg=FG_TEXT,
             relief=tk.FLAT,
             pady=4,
+            cursor="hand2",
         )
-        self.btn_detect.pack(fill=tk.X, pady=(6, 4))
+        self.btn_detect.pack(fill=tk.X, pady=(6, 2))
+        ttk.Label(self.scrcpy_opts, textvariable=self.var_detect_msg, style="Muted.TLabel", wraplength=275).pack(anchor="w")
 
-        self.txt_detect = tk.Text(
-            self.scrcpy_frame,
-            height=4,
-            bg=BG_DARK,
-            fg=FG_MUTED,
-            font=("Consolas", 8),
-            relief=tk.FLAT,
-            wrap=tk.WORD,
-        )
-        self.txt_detect.pack(fill=tk.X)
-        self.txt_detect.insert("1.0", "Click 'Detect Android Cameras' to inspect connected devices.")
-        self.txt_detect.configure(state=tk.DISABLED)
+        # Divider
+        tk.Frame(self.drawer, bg=BORDER_SUBTLE, height=1).pack(fill=tk.X, pady=8)
 
-        # Tracking & Display section
-        ttk.Label(sidebar, text="TRACKING & DISPLAY", style="Header.TLabel").pack(anchor="w", pady=(8, 4))
-        ttk.Checkbutton(sidebar, text="Mirror Video", variable=self.var_mirror).pack(anchor="w", pady=2)
-        ttk.Checkbutton(sidebar, text="Show Golden Wireframe Rig", variable=self.var_show_rig).pack(anchor="w", pady=2)
-        ttk.Checkbutton(sidebar, text="Show Gesture HUD", variable=self.var_show_hud).pack(anchor="w", pady=2)
+        # Display & Tracking Toggles
+        ttk.Checkbutton(self.drawer, text="Mirror Video", variable=self.var_mirror).pack(anchor="w", pady=2)
+        ttk.Checkbutton(self.drawer, text="Golden Wireframe Rig", variable=self.var_show_rig).pack(anchor="w", pady=2)
+        ttk.Checkbutton(self.drawer, text="Gesture HUD", variable=self.var_show_hud).pack(anchor="w", pady=2)
+        ttk.Checkbutton(
+            self.drawer,
+            text="Arm OS Control",
+            variable=self.var_arm_control,
+            command=self._sync_arm_ui,
+        ).pack(anchor="w", pady=2)
 
-        hands_row = ttk.Frame(sidebar)
+        hands_row = ttk.Frame(self.drawer, style="Glass.TFrame")
         hands_row.pack(fill=tk.X, pady=(4, 6))
         ttk.Label(hands_row, text="Max Hands:").pack(side=tk.LEFT)
         ttk.Radiobutton(hands_row, text="1", variable=self.var_max_hands, value=1).pack(side=tk.RIGHT, padx=(6, 0))
         ttk.Radiobutton(hands_row, text="2", variable=self.var_max_hands, value=2).pack(side=tk.RIGHT)
 
-        # OS Control (Phase 3 & 5)
-        ttk.Label(sidebar, text="OS CONTROL (PHASE 3)", style="Header.TLabel").pack(anchor="w", pady=(6, 2))
-        ttk.Checkbutton(
-            sidebar,
-            text="Arm Desktop Control (Mouse / Scroll / Keys)",
-            variable=self.var_arm_control,
-        ).pack(anchor="w", pady=2)
-        self.var_binding_summary = tk.StringVar(value=self._format_binding_summary())
         ttk.Label(
-            sidebar,
+            self.drawer,
             textvariable=self.var_binding_summary,
             style="Muted.TLabel",
-            wraplength=305,
-        ).pack(anchor="w", pady=(0, 4))
+            wraplength=275,
+        ).pack(anchor="w", pady=(2, 8))
+
+        # Drawer Footer Actions
         tk.Button(
-            sidebar,
+            self.drawer,
             text="Edit Bindings & Sensitivity...",
             command=self._open_binding_editor,
-            bg="#2A303E",
+            bg=BG_ELEVATED,
             fg=FG_TEXT,
             relief=tk.FLAT,
-            pady=4,
-        ).pack(fill=tk.X, pady=(0, 8))
+            pady=5,
+            cursor="hand2",
+        ).pack(fill=tk.X, pady=(0, 5))
 
-        # Action Buttons
-        self.btn_start = tk.Button(
-            sidebar,
-            text="Start Tracking",
-            command=self._toggle_tracking,
-            bg=ACCENT_GOLD,
-            fg=ACCENT_DARK,
-            font=("Segoe UI", 10, "bold"),
-            relief=tk.FLAT,
-            pady=8,
-        )
-        self.btn_start.pack(fill=tk.X, pady=(4, 6))
-
-        btn_row = ttk.Frame(sidebar)
-        btn_row.pack(fill=tk.X)
+        row_btns = ttk.Frame(self.drawer, style="Glass.TFrame")
+        row_btns.pack(fill=tk.X)
         tk.Button(
-            btn_row, text="Snapshot", command=self._save_snapshot, bg="#2A303E", fg=FG_TEXT, relief=tk.FLAT, pady=5
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
+            row_btns, text="Snapshot", command=self._save_snapshot, bg=BG_ELEVATED, fg=FG_MUTED, relief=tk.FLAT, pady=5
+        ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
         tk.Button(
-            btn_row, text="Save Config", command=self._save_current_config, bg="#2A303E", fg=FG_TEXT, relief=tk.FLAT, pady=5
-        ).pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+            row_btns, text="Save Config", command=self._save_current_config, bg=BG_ELEVATED, fg=FG_MUTED, relief=tk.FLAT, pady=5
+        ).pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(3, 0))
 
-        # Bottom Status Bar
-        status_bar = tk.Frame(self, bg=BG_PANEL, padx=12, pady=6)
-        status_bar.pack(fill=tk.X, side=tk.BOTTOM)
-        self.lbl_status = tk.Label(status_bar, textvariable=self.var_status, bg=BG_PANEL, fg=FG_MUTED, font=("Segoe UI", 9))
-        self.lbl_status.pack(side=tk.LEFT)
-        tk.Label(status_bar, textvariable=self.var_metrics, bg=BG_PANEL, fg=ACCENT_GOLD, font=("Segoe UI", 9, "bold")).pack(
-            side=tk.RIGHT
-        )
+    def _toggle_drawer(self) -> None:
+        self._drawer_open = not self._drawer_open
+        if self._drawer_open:
+            self.collapsed_btn.place_forget()
+            self.drawer.place(relx=1.0, rely=0.0, x=-16, y=16, anchor="ne")
+        else:
+            self.drawer.place_forget()
+            self.collapsed_btn.place(relx=1.0, rely=0.0, x=-16, y=16, anchor="ne")
 
-    def _toggle_source_fields(self) -> None:
+    def _set_source(self, mode: str) -> None:
+        if self._running:
+            return
+        self.var_source.set(mode)
+        self._refresh_source_ui()
+
+    def _cycle_source(self) -> None:
+        if self._running:
+            return
+        next_mode = "scrcpy" if self.var_source.get() == "local" else "local"
+        self.var_source.set(next_mode)
+        self._refresh_source_ui()
+
+    def _refresh_source_ui(self) -> None:
         is_scrcpy = self.var_source.get() == "scrcpy"
-        scrcpy_state = tk.NORMAL if is_scrcpy else tk.DISABLED
-        for widget in (self.ent_scrcpy_path, self.btn_browse, self.ent_cam_id, self.ent_extra, self.btn_detect):
-            widget.configure(state=scrcpy_state)
-        for combo in (self.cmb_facing, self.cmb_size, self.cmb_fps):
-            combo.configure(state="readonly" if (is_scrcpy and combo is self.cmb_facing) else scrcpy_state)
+        if is_scrcpy:
+            self.btn_seg_scrcpy.configure(bg=ACCENT_GOLD, fg=ACCENT_DARK)
+            self.btn_seg_local.configure(bg=BG_ELEVATED, fg=FG_MUTED)
+            self.local_opts.pack_forget()
+            self.scrcpy_opts.pack(fill=tk.X)
+            self.btn_dock_source.configure(text="Source: scrcpy")
+        else:
+            self.btn_seg_local.configure(bg=ACCENT_GOLD, fg=ACCENT_DARK)
+            self.btn_seg_scrcpy.configure(bg=BG_ELEVATED, fg=FG_MUTED)
+            self.scrcpy_opts.pack_forget()
+            self.local_opts.pack(fill=tk.X)
+            self.btn_dock_source.configure(text="Source: Webcam")
+        self._sync_arm_ui()
+
+    def _toggle_arm_from_dock(self) -> None:
+        self.var_arm_control.set(not self.var_arm_control.get())
+        self._sync_arm_ui()
+
+    def _sync_arm_ui(self) -> None:
+        armed = bool(self.var_arm_control.get())
+        if armed:
+            self.var_pill_os.set("OS: ARMED")
+            self.lbl_os.configure(fg=STATUS_OK)
+            self.btn_dock_arm.configure(text="OS Armed", bg="#1C3A2C", fg=STATUS_OK)
+        else:
+            self.var_pill_os.set("OS: DISARMED")
+            self.lbl_os.configure(fg=FG_MUTED)
+            self.btn_dock_arm.configure(text="Arm OS", bg=BG_ELEVATED, fg=FG_TEXT)
 
     def _browse_scrcpy(self) -> None:
         chosen = filedialog.askopenfilename(
@@ -305,16 +458,10 @@ class PalmRigGUI(tk.Tk):
         if chosen:
             self.var_scrcpy_path.set(chosen)
 
-    def _set_detect_text(self, text: str) -> None:
-        self.txt_detect.configure(state=tk.NORMAL)
-        self.txt_detect.delete("1.0", tk.END)
-        self.txt_detect.insert("1.0", text)
-        self.txt_detect.configure(state=tk.DISABLED)
-
     def _detect_scrcpy_cameras(self) -> None:
         path = Path(self.var_scrcpy_path.get().strip())
         self.btn_detect.configure(state=tk.DISABLED)
-        self._set_detect_text("Querying connected Android device...")
+        self.var_detect_msg.set("Querying connected Android device...")
 
         def worker() -> None:
             ok, output = list_scrcpy_cameras(path)
@@ -323,15 +470,32 @@ class PalmRigGUI(tk.Tk):
                 for ln in output.splitlines()
                 if any(tok in ln for tok in ("--camera-id", "Device:", "ERROR:", "scrcpy executable"))
             ]
-            summary = "\n".join(lines) if lines else output or ("No output" if ok else "Failed")
+            summary = " | ".join(lines) if lines else (output or ("No output" if ok else "Failed"))
             self.after(0, lambda: self._on_detect_done(summary))
 
         threading.Thread(target=worker, daemon=True).start()
 
     def _on_detect_done(self, summary: str) -> None:
-        self._set_detect_text(summary)
-        if self.var_source.get() == "scrcpy":
-            self.btn_detect.configure(state=tk.NORMAL)
+        self.var_detect_msg.set(summary)
+        self.btn_detect.configure(state=tk.NORMAL)
+
+    def _format_binding_summary(self) -> str:
+        b = self._cfg.actions.bindings
+        return " | ".join(
+            f"{g}: {b.get(g, 'neutral')}" for g in ("POINT", "PINCH", "PEACE", "OK")
+        )
+
+    def _open_binding_editor(self) -> None:
+        BindingEditorDialog(self, self._cfg.actions, on_apply=self._apply_action_config)
+
+    def _apply_action_config(self, new_actions: ActionConfig) -> None:
+        new_actions.enabled = bool(self.var_arm_control.get())
+        self._cfg.actions = new_actions
+        self.var_binding_summary.set(self._format_binding_summary())
+        if self._active_controller is not None:
+            self._active_controller.update_config(new_actions)
+        save_config(self._current_config())
+        self._set_status("Bindings updated.", ok=True)
 
     def _current_config(self) -> AppConfig:
         size_val = self.var_scrcpy_size.get().strip()
@@ -361,33 +525,14 @@ class PalmRigGUI(tk.Tk):
             ),
         )
 
-    def _format_binding_summary(self) -> str:
-        b = self._cfg.actions.bindings
-        return " | ".join(
-            f"{g}: {b.get(g, 'neutral')}" for g in ("POINT", "PINCH", "PEACE", "OK")
-        )
-
-    def _open_binding_editor(self) -> None:
-        BindingEditorDialog(self, self._cfg.actions, on_apply=self._apply_action_config)
-
-    def _apply_action_config(self, new_actions: ActionConfig) -> None:
-        new_actions.enabled = bool(self.var_arm_control.get())
-        self._cfg.actions = new_actions
-        self.var_binding_summary.set(self._format_binding_summary())
-        if self._active_controller is not None:
-            self._active_controller.update_config(new_actions)
-        save_config(self._current_config())
-        self._set_status("Updated gesture bindings & sensitivity.", ok=True)
-
     def _save_current_config(self) -> None:
-        cfg = self._current_config()
-        saved = save_config(cfg)
-        self._set_status(f"Saved configuration to {saved.name}", ok=True)
+        saved = save_config(self._current_config())
+        self._set_status(f"Saved {saved.name}", ok=True)
 
     def _set_status(self, message: str, *, ok: bool | None = None) -> None:
-        self.var_status.set(message)
+        self.var_pill_meta.set(message)
         color = FG_MUTED if ok is None else (STATUS_OK if ok else STATUS_ERR)
-        self.lbl_status.configure(fg=color)
+        self.lbl_meta.configure(fg=color)
 
     def _toggle_tracking(self) -> None:
         if self._running:
@@ -400,8 +545,8 @@ class PalmRigGUI(tk.Tk):
         save_config(cfg)
         self._running = True
         self._stop_event.clear()
-        self.btn_start.configure(text="Stop Tracking", bg=STATUS_ERR, fg="#FFFFFF")
-        self._set_status("Connecting to camera...", ok=None)
+        self.btn_start.configure(text="Stop", bg=STATUS_ERR, fg="#FFFFFF")
+        self._set_status("Connecting...", ok=None)
 
         self._worker = threading.Thread(target=self._tracking_loop, args=(cfg,), daemon=True)
         self._worker.start()
@@ -409,8 +554,8 @@ class PalmRigGUI(tk.Tk):
     def _stop_tracking(self) -> None:
         self._running = False
         self._stop_event.set()
-        self.btn_start.configure(text="Start Tracking", bg=ACCENT_GOLD, fg=ACCENT_DARK)
-        self._set_status("Stopped.", ok=None)
+        self.btn_start.configure(text="Start", bg=ACCENT_GOLD, fg=ACCENT_DARK)
+        self._set_status("Idle  ·  0.0 FPS", ok=None)
 
     def _tracking_loop(self, cfg: AppConfig) -> None:
         source: CameraSource | None = None
@@ -424,12 +569,12 @@ class PalmRigGUI(tk.Tk):
                     camera_fps=cfg.scrcpy.camera_fps,
                     extra_args=cfg.scrcpy.extra_args,
                 )
-                label = f"scrcpy ({cfg.scrcpy.camera_id or cfg.scrcpy.camera_facing})"
+                label = "scrcpy"
             else:
                 source = LocalCamera(cfg.local_camera_index)
-                label = f"Local Webcam #{cfg.local_camera_index}"
+                label = f"cam:{cfg.local_camera_index}"
 
-            self.after(0, lambda: self._set_status(f"Streaming from {label}", ok=True))
+            self.after(0, lambda: self._set_status(f"{label}  ·  0.0 FPS", ok=None))
             renderer = RigRenderer()
             classifier = GestureClassifier()
             debouncer = GestureDebouncer(min_frames=4)
@@ -466,7 +611,7 @@ class PalmRigGUI(tk.Tk):
 
                         rendered = renderer.draw(frame, hands) if self.var_show_rig.get() else frame
                         if self.var_show_hud.get():
-                            rendered = hud.draw(rendered, hands, gestures, action_status=action_status)
+                            rendered = hud.draw(rendered, hands, gestures)
 
                         with self._frame_lock:
                             self._latest_bgr = rendered.copy()
@@ -477,13 +622,7 @@ class PalmRigGUI(tk.Tk):
 
                         rgb = cv2.cvtColor(rendered, cv2.COLOR_BGR2RGB)
                         pil_img = Image.fromarray(rgb)
-                        hand_summary = (
-                            ", ".join(f"{h.handedness}: {g.name}" for h, g in zip(hands, gestures))
-                            or "None"
-                        )
-                        if controller.armed:
-                            hand_summary = f"{hand_summary} | OS: {action_status}"
-                        self.after(0, lambda img=pil_img, f=fps, n=len(hands), hs=hand_summary: self._update_frame(img, f, n, hs))
+                        self.after(0, lambda img=pil_img, f=fps, lb=label, act=action_status: self._update_frame(img, f, lb, act))
             finally:
                 self._active_controller = None
                 controller.release_all()
@@ -498,7 +637,7 @@ class PalmRigGUI(tk.Tk):
         self._stop_tracking()
         self._set_status(f"Error: {message}", ok=False)
 
-    def _update_frame(self, pil_img: Image.Image, fps: float, hand_count: int, hand_summary: str) -> None:
+    def _update_frame(self, pil_img: Image.Image, fps: float, source_label: str, action_status: str) -> None:
         if not self._running:
             return
         w = max(320, self.canvas_label.winfo_width())
@@ -508,7 +647,14 @@ class PalmRigGUI(tk.Tk):
         photo = ImageTk.PhotoImage(img_copy)
         self._photo_ref = photo
         self.canvas_label.configure(image=photo, text="")
-        self.var_metrics.set(f"FPS: {fps:.1f}  |  Hands: {hand_count} ({hand_summary})")
+        self.var_pill_meta.set(f"{source_label}  ·  {fps:.1f} FPS")
+        self.lbl_meta.configure(fg=FG_MUTED)
+        if self.var_arm_control.get():
+            self.var_pill_os.set(f"OS: {action_status}")
+            self.lbl_os.configure(fg=STATUS_OK)
+        else:
+            self.var_pill_os.set("OS: DISARMED")
+            self.lbl_os.configure(fg=FG_MUTED)
 
     def _save_snapshot(self) -> None:
         with self._frame_lock:
@@ -520,7 +666,7 @@ class PalmRigGUI(tk.Tk):
         snap_dir.mkdir(parents=True, exist_ok=True)
         out_path = snap_dir / f"palmrig_{int(time.time())}.png"
         cv2.imwrite(str(out_path), frame)
-        self._set_status(f"Saved snapshot: snapshots/{out_path.name}", ok=True)
+        self._set_status(f"Saved {out_path.name}", ok=True)
 
     def _on_close(self) -> None:
         self._stop_tracking()
@@ -543,7 +689,7 @@ class BindingEditorDialog(tk.Toplevel):
         self.title("Gesture Bindings & Sensitivity")
         self.geometry("460x560")
         self.resizable(False, False)
-        self.configure(bg=BG_PANEL)
+        self.configure(bg=BG_GLASS)
         self.transient(parent)
         self.grab_set()
 
@@ -554,11 +700,11 @@ class BindingEditorDialog(tk.Toplevel):
         self.var_scroll = tk.IntVar(value=current.scroll_speed)
         self.var_cooldown = tk.DoubleVar(value=current.action_cooldown_s)
 
-        body = tk.Frame(self, bg=BG_PANEL, padx=16, pady=14)
+        body = tk.Frame(self, bg=BG_GLASS, padx=16, pady=14)
         body.pack(fill=tk.BOTH, expand=True)
 
         ttk.Label(body, text="GESTURE BINDINGS", style="Header.TLabel").pack(anchor="w", pady=(0, 6))
-        grid = ttk.Frame(body)
+        grid = ttk.Frame(body, style="Glass.TFrame")
         grid.pack(fill=tk.X, pady=(0, 12))
         grid.columnconfigure(1, weight=1)
 
@@ -575,10 +721,10 @@ class BindingEditorDialog(tk.Toplevel):
         self._add_slider(body, "Scroll Speed", self.var_scroll, 1, 10, 1)
         self._add_slider(body, "Action Cooldown (s)", self.var_cooldown, 0.10, 1.50, 0.05)
 
-        btn_row = tk.Frame(body, bg=BG_PANEL)
+        btn_row = tk.Frame(body, bg=BG_GLASS)
         btn_row.pack(fill=tk.X, pady=(14, 0))
         tk.Button(
-            btn_row, text="Reset Defaults", command=self._reset_defaults, bg="#2A303E", fg=FG_TEXT, relief=tk.FLAT, pady=6
+            btn_row, text="Reset Defaults", command=self._reset_defaults, bg=BG_ELEVATED, fg=FG_TEXT, relief=tk.FLAT, pady=6
         ).pack(side=tk.LEFT)
         tk.Button(
             btn_row,
@@ -592,7 +738,7 @@ class BindingEditorDialog(tk.Toplevel):
             pady=6,
         ).pack(side=tk.RIGHT)
         tk.Button(
-            btn_row, text="Cancel", command=self.destroy, bg="#2A303E", fg=FG_TEXT, relief=tk.FLAT, padx=12, pady=6
+            btn_row, text="Cancel", command=self.destroy, bg=BG_ELEVATED, fg=FG_TEXT, relief=tk.FLAT, padx=12, pady=6
         ).pack(side=tk.RIGHT, padx=(0, 8))
 
     def _add_slider(
@@ -604,7 +750,7 @@ class BindingEditorDialog(tk.Toplevel):
         to: float,
         resolution: float,
     ) -> None:
-        row = tk.Frame(parent, bg=BG_PANEL)
+        row = tk.Frame(parent, bg=BG_GLASS)
         row.pack(fill=tk.X, pady=3)
         ttk.Label(row, text=label).pack(side=tk.LEFT)
         tk.Scale(
@@ -615,9 +761,9 @@ class BindingEditorDialog(tk.Toplevel):
             resolution=resolution,
             orient=tk.HORIZONTAL,
             length=180,
-            bg=BG_PANEL,
+            bg=BG_GLASS,
             fg=ACCENT_GOLD,
-            troughcolor=BG_INPUT,
+            troughcolor=BG_ELEVATED,
             highlightthickness=0,
             bd=0,
         ).pack(side=tk.RIGHT)
