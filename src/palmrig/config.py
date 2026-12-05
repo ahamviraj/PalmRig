@@ -9,8 +9,9 @@ from typing import Literal
 
 from .actions import ActionConfig, DEFAULT_BINDINGS
 from .camera import DEFAULT_SCRCPY_PATH
+from .paths import app_dir
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "palmrig_config.json"
+DEFAULT_CONFIG_PATH = app_dir() / "palmrig_config.json"
 
 
 @dataclass(slots=True)

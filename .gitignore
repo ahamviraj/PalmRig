@@ -49,3 +49,4 @@ models/*.task
 # Local GUI config and captured snapshots
 palmrig_config.json
 snapshots/
+*.spec

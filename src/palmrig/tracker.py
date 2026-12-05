@@ -13,11 +13,14 @@ import numpy as np
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
+from .paths import app_dir, bundle_dir
+
 DEFAULT_MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/"
     "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 )
-DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "hand_landmarker.task"
+DEFAULT_MODEL_PATH = bundle_dir() / "models" / "hand_landmarker.task"
+_WRITABLE_MODEL_PATH = app_dir() / "models" / "hand_landmarker.task"
 _FLIP_HANDEDNESS = {"Left": "Right", "Right": "Left"}
 
 
@@ -35,9 +38,12 @@ def ensure_model(model_path: Path = DEFAULT_MODEL_PATH) -> Path:
     """Ensure the MediaPipe hand_landmarker.task model exists locally."""
     if model_path.exists():
         return model_path
-    model_path.parent.mkdir(parents=True, exist_ok=True)
-    urllib.request.urlretrieve(DEFAULT_MODEL_URL, model_path)
-    return model_path
+    if model_path == DEFAULT_MODEL_PATH and _WRITABLE_MODEL_PATH.exists():
+        return _WRITABLE_MODEL_PATH
+    target = _WRITABLE_MODEL_PATH if model_path == DEFAULT_MODEL_PATH else model_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(DEFAULT_MODEL_URL, target)
+    return target
 
 
 class HandTracker:

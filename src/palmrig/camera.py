@@ -16,7 +16,9 @@ import av
 import cv2
 import numpy as np
 
-DEFAULT_SCRCPY_PATH = Path(__file__).resolve().parents[2] / "scrcpy_with_adb" / "scrcpy.exe"
+from .paths import bundle_dir
+
+DEFAULT_SCRCPY_PATH = bundle_dir() / "scrcpy_with_adb" / "scrcpy.exe"
 
 
 class CameraSource(Protocol):

@@ -17,6 +17,7 @@ from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
 from .config import AppConfig, ScrcpyConfig, load_config, save_config
 from .gestures import GestureClassifier, GestureDebouncer
 from .hud import HUDRenderer
+from .paths import app_dir
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
 
@@ -515,7 +516,7 @@ class PalmRigGUI(tk.Tk):
         if frame is None:
             messagebox.showinfo("PalmRig", "No active frame to save yet.")
             return
-        snap_dir = Path(__file__).resolve().parents[2] / "snapshots"
+        snap_dir = app_dir() / "snapshots"
         snap_dir.mkdir(parents=True, exist_ok=True)
         out_path = snap_dir / f"palmrig_{int(time.time())}.png"
         cv2.imwrite(str(out_path), frame)
