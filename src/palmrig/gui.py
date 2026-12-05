@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 
-from .actions import ActionConfig, ActionController
+from .actions import AVAILABLE_ACTIONS, DEFAULT_BINDINGS, GESTURE_KEYS, ActionConfig, ActionController
 from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
 from .config import AppConfig, ScrcpyConfig, load_config, save_config
 from .gestures import GestureClassifier, GestureDebouncer
@@ -48,6 +48,7 @@ class PalmRigGUI(tk.Tk):
         self._photo_ref: ImageTk.PhotoImage | None = None
         self._latest_bgr: np.ndarray | None = None
         self._frame_lock = threading.Lock()
+        self._active_controller: ActionController | None = None
 
         self._init_styles()
         self._init_vars()
@@ -232,18 +233,29 @@ class PalmRigGUI(tk.Tk):
         ttk.Radiobutton(hands_row, text="1", variable=self.var_max_hands, value=1).pack(side=tk.RIGHT, padx=(6, 0))
         ttk.Radiobutton(hands_row, text="2", variable=self.var_max_hands, value=2).pack(side=tk.RIGHT)
 
-        # OS Control (Phase 3)
+        # OS Control (Phase 3 & 5)
         ttk.Label(sidebar, text="OS CONTROL (PHASE 3)", style="Header.TLabel").pack(anchor="w", pady=(6, 2))
         ttk.Checkbutton(
             sidebar,
             text="Arm Desktop Control (Mouse / Scroll / Keys)",
             variable=self.var_arm_control,
         ).pack(anchor="w", pady=2)
+        self.var_binding_summary = tk.StringVar(value=self._format_binding_summary())
         ttk.Label(
             sidebar,
-            text="POINT: Move | PINCH: Drag | PEACE: Scroll | OK: R-Click",
+            textvariable=self.var_binding_summary,
             style="Muted.TLabel",
-        ).pack(anchor="w", pady=(0, 8))
+            wraplength=305,
+        ).pack(anchor="w", pady=(0, 4))
+        tk.Button(
+            sidebar,
+            text="Edit Bindings & Sensitivity...",
+            command=self._open_binding_editor,
+            bg="#2A303E",
+            fg=FG_TEXT,
+            relief=tk.FLAT,
+            pady=4,
+        ).pack(fill=tk.X, pady=(0, 8))
 
         # Action Buttons
         self.btn_start = tk.Button(
@@ -338,8 +350,33 @@ class PalmRigGUI(tk.Tk):
                 camera_fps=int(self.var_scrcpy_fps.get()),
                 extra_args=self.var_scrcpy_extra.get().strip(),
             ),
-            actions=ActionConfig(enabled=bool(self.var_arm_control.get())),
+            actions=ActionConfig(
+                enabled=bool(self.var_arm_control.get()),
+                cursor_smoothing=self._cfg.actions.cursor_smoothing,
+                active_margin=self._cfg.actions.active_margin,
+                scroll_speed=self._cfg.actions.scroll_speed,
+                action_cooldown_s=self._cfg.actions.action_cooldown_s,
+                bindings=dict(self._cfg.actions.bindings),
+            ),
         )
+
+    def _format_binding_summary(self) -> str:
+        b = self._cfg.actions.bindings
+        return " | ".join(
+            f"{g}: {b.get(g, 'neutral')}" for g in ("POINT", "PINCH", "PEACE", "OK")
+        )
+
+    def _open_binding_editor(self) -> None:
+        BindingEditorDialog(self, self._cfg.actions, on_apply=self._apply_action_config)
+
+    def _apply_action_config(self, new_actions: ActionConfig) -> None:
+        new_actions.enabled = bool(self.var_arm_control.get())
+        self._cfg.actions = new_actions
+        self.var_binding_summary.set(self._format_binding_summary())
+        if self._active_controller is not None:
+            self._active_controller.update_config(new_actions)
+        save_config(self._current_config())
+        self._set_status("Updated gesture bindings & sensitivity.", ok=True)
 
     def _save_current_config(self) -> None:
         cfg = self._current_config()
@@ -397,6 +434,7 @@ class PalmRigGUI(tk.Tk):
             debouncer = GestureDebouncer(min_frames=4)
             hud = HUDRenderer()
             controller = ActionController(config=cfg.actions)
+            self._active_controller = controller
             prev_time = time.perf_counter()
 
             try:
@@ -441,6 +479,7 @@ class PalmRigGUI(tk.Tk):
                             hand_summary = f"{hand_summary} | OS: {action_status}"
                         self.after(0, lambda img=pil_img, f=fps, n=len(hands), hs=hand_summary: self._update_frame(img, f, n, hs))
             finally:
+                self._active_controller = None
                 controller.release_all()
         except Exception as exc:  # noqa: BLE001
             err_msg = str(exc).splitlines()[0] if str(exc) else "Unknown camera error"
@@ -481,6 +520,120 @@ class PalmRigGUI(tk.Tk):
         self._stop_tracking()
         if self._worker is not None and self._worker.is_alive():
             self._worker.join(timeout=1.5)
+        self.destroy()
+
+
+class BindingEditorDialog(tk.Toplevel):
+    """Modal dialog for editing gesture-to-OS bindings and cursor sensitivity."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        current: ActionConfig,
+        *,
+        on_apply: object,
+    ) -> None:
+        super().__init__(parent)
+        self.title("Gesture Bindings & Sensitivity")
+        self.geometry("460x560")
+        self.resizable(False, False)
+        self.configure(bg=BG_PANEL)
+        self.transient(parent)
+        self.grab_set()
+
+        self._on_apply = on_apply
+        self._binding_vars: dict[str, tk.StringVar] = {}
+        self.var_smooth = tk.DoubleVar(value=current.cursor_smoothing)
+        self.var_margin = tk.DoubleVar(value=current.active_margin)
+        self.var_scroll = tk.IntVar(value=current.scroll_speed)
+        self.var_cooldown = tk.DoubleVar(value=current.action_cooldown_s)
+
+        body = tk.Frame(self, bg=BG_PANEL, padx=16, pady=14)
+        body.pack(fill=tk.BOTH, expand=True)
+
+        ttk.Label(body, text="GESTURE BINDINGS", style="Header.TLabel").pack(anchor="w", pady=(0, 6))
+        grid = ttk.Frame(body)
+        grid.pack(fill=tk.X, pady=(0, 12))
+        grid.columnconfigure(1, weight=1)
+
+        for row_idx, gesture_name in enumerate(GESTURE_KEYS):
+            ttk.Label(grid, text=gesture_name).grid(row=row_idx, column=0, sticky="w", pady=4)
+            var = tk.StringVar(value=current.bindings.get(gesture_name, "neutral"))
+            self._binding_vars[gesture_name] = var
+            cmb = ttk.Combobox(grid, textvariable=var, values=AVAILABLE_ACTIONS)
+            cmb.grid(row=row_idx, column=1, sticky="ew", padx=(12, 0), pady=4)
+
+        ttk.Label(body, text="SENSITIVITY & DEADZONE", style="Header.TLabel").pack(anchor="w", pady=(4, 6))
+        self._add_slider(body, "Cursor Smoothing (EMA)", self.var_smooth, 0.05, 1.00, 0.05)
+        self._add_slider(body, "Active Margin (Edge Deadzone)", self.var_margin, 0.00, 0.35, 0.05)
+        self._add_slider(body, "Scroll Speed", self.var_scroll, 1, 10, 1)
+        self._add_slider(body, "Action Cooldown (s)", self.var_cooldown, 0.10, 1.50, 0.05)
+
+        btn_row = tk.Frame(body, bg=BG_PANEL)
+        btn_row.pack(fill=tk.X, pady=(14, 0))
+        tk.Button(
+            btn_row, text="Reset Defaults", command=self._reset_defaults, bg="#2A303E", fg=FG_TEXT, relief=tk.FLAT, pady=6
+        ).pack(side=tk.LEFT)
+        tk.Button(
+            btn_row,
+            text="Apply & Save",
+            command=self._apply,
+            bg=ACCENT_GOLD,
+            fg=ACCENT_DARK,
+            font=("Segoe UI", 9, "bold"),
+            relief=tk.FLAT,
+            padx=14,
+            pady=6,
+        ).pack(side=tk.RIGHT)
+        tk.Button(
+            btn_row, text="Cancel", command=self.destroy, bg="#2A303E", fg=FG_TEXT, relief=tk.FLAT, padx=12, pady=6
+        ).pack(side=tk.RIGHT, padx=(0, 8))
+
+    def _add_slider(
+        self,
+        parent: tk.Frame,
+        label: str,
+        var: tk.Variable,
+        from_: float,
+        to: float,
+        resolution: float,
+    ) -> None:
+        row = tk.Frame(parent, bg=BG_PANEL)
+        row.pack(fill=tk.X, pady=3)
+        ttk.Label(row, text=label).pack(side=tk.LEFT)
+        tk.Scale(
+            row,
+            variable=var,
+            from_=from_,
+            to=to,
+            resolution=resolution,
+            orient=tk.HORIZONTAL,
+            length=180,
+            bg=BG_PANEL,
+            fg=ACCENT_GOLD,
+            troughcolor=BG_INPUT,
+            highlightthickness=0,
+            bd=0,
+        ).pack(side=tk.RIGHT)
+
+    def _reset_defaults(self) -> None:
+        for gesture_name, var in self._binding_vars.items():
+            var.set(DEFAULT_BINDINGS.get(gesture_name, "neutral"))
+        self.var_smooth.set(0.35)
+        self.var_margin.set(0.15)
+        self.var_scroll.set(3)
+        self.var_cooldown.set(0.55)
+
+    def _apply(self) -> None:
+        bindings = {g: v.get().strip() or "neutral" for g, v in self._binding_vars.items()}
+        new_cfg = ActionConfig(
+            cursor_smoothing=float(self.var_smooth.get()),
+            active_margin=float(self.var_margin.get()),
+            scroll_speed=int(self.var_scroll.get()),
+            action_cooldown_s=float(self.var_cooldown.get()),
+            bindings=bindings,
+        )
+        self._on_apply(new_cfg)  # type: ignore[operator]
         self.destroy()
 
 

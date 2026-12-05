@@ -37,6 +37,7 @@ See [PLAN.md](PLAN.md) for the full architecture and engineering plan.
 - [x] Phase 2: Geometric gesture classifier, temporal debouncing & live HUD
 - [x] Phase 3: Configurable Desktop / OS gesture controller (`pynput`)
 - [x] Phase 4: Static image test suite & CLI packaging (`pyproject.toml`)
+- [x] Phase 5: GUI Binding & Sensitivity Editor (live gesture rebinding, smoothing & deadzone sliders)
 
 ---
 

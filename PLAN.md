@@ -110,6 +110,12 @@ hand-gestures/
   - Support CLI arguments: `--camera 0`, `--image <path>`, `--no-hud`, `--mirror`.
   - Add `pyproject.toml` for editable install (`pip install -e .`).
 
+### Phase 5: GUI Binding & Sensitivity Editor
+- **5.1 Live Config Updates (`actions.py`):**
+  - Export `GESTURE_KEYS` and `AVAILABLE_ACTIONS` catalog and add `ActionController.update_config()` so live rebinding releases any active drag and applies immediately.
+- **5.2 Binding & Sensitivity Dialog (`gui.py`):**
+  - Modal `BindingEditorDialog` with per-gesture action dropdowns, EMA cursor smoothing, active-margin deadzone, scroll speed, and cooldown sliders, plus Reset Defaults and Apply & Save.
+
 ---
 
 ## 5. Success Criteria

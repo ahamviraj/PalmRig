@@ -21,6 +21,24 @@ DEFAULT_BINDINGS: dict[str, str] = {
     "OPEN_PALM": "neutral",
 }
 
+GESTURE_KEYS: tuple[str, ...] = tuple(DEFAULT_BINDINGS.keys())
+
+AVAILABLE_ACTIONS: tuple[str, ...] = (
+    "cursor_move",
+    "left_click_drag",
+    "scroll_mode",
+    "right_click",
+    "neutral",
+    "key:volume_up",
+    "key:volume_down",
+    "key:play_pause",
+    "key:space",
+    "key:enter",
+    "key:esc",
+    "key:left",
+    "key:right",
+)
+
 
 class InputBackend(Protocol):
     """Abstract OS input backend for mouse and keyboard control."""
@@ -136,6 +154,14 @@ class ActionController:
         if self._dragging:
             self._backend.mouse_up("left")
             self._dragging = False
+
+    def update_config(self, new_config: ActionConfig) -> None:
+        """Apply updated bindings and sensitivity settings live."""
+        if self._dragging:
+            self._backend.mouse_up("left")
+            self._dragging = False
+        self._last_scroll_y = None
+        self.config = new_config
 
     def process(
         self,

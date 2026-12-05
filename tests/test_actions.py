@@ -114,3 +114,19 @@ def test_disarm_releases_active_drag() -> None:
     )
     ctrl.set_armed(False)
     assert ("up", "left") in backend.events
+
+
+def test_update_config_applies_live_bindings() -> None:
+    backend = FakeBackend()
+    ctrl = ActionController(config=ActionConfig(enabled=True), backend=backend)
+    peace = [GestureResult("PEACE", 0.92, (False, True, True, False, False))]
+
+    # Default PEACE is scroll_mode; rebind it live to key:space.
+    new_cfg = ActionConfig(
+        enabled=True,
+        bindings={"PEACE": "key:space"},
+    )
+    ctrl.update_config(new_cfg)
+    status = ctrl.process([_dummy_hand()], peace, now=1.0)
+    assert status == "KEY:SPACE"
+    assert ("key", "space") in backend.events
