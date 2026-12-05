@@ -25,6 +25,7 @@ class HUDRenderer:
         *,
         fps: float | None = None,
         source_label: str | None = None,
+        action_status: str | None = None,
     ) -> np.ndarray:
         canvas = frame_bgr.copy()
         h, w = canvas.shape[:2]
@@ -32,13 +33,15 @@ class HUDRenderer:
         for hand, gesture in zip(hands, gestures):
             self._draw_hand_badge(canvas, hand, gesture, w, h)
 
-        if fps is not None or source_label is not None:
+        if fps is not None or source_label is not None or action_status is not None:
             parts = ["PalmRig"]
             if source_label:
                 parts.append(f"[{source_label}]")
             parts.append(f"Hands: {len(hands)}")
             if fps is not None:
                 parts.append(f"FPS: {fps:.1f}")
+            if action_status is not None:
+                parts.append(f"OS: {action_status}")
             banner = "  |  ".join(parts)
             cv2.rectangle(canvas, (10, 8), (18 + len(banner) * 10, 38), DARK_BG_BGR, -1)
             cv2.rectangle(canvas, (10, 8), (18 + len(banner) * 10, 38), GOLD_BGR, 1)

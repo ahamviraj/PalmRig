@@ -35,7 +35,7 @@ See [PLAN.md](PLAN.md) for the full architecture and engineering plan.
 - [x] Project architecture & engineering plan (`PLAN.md`)
 - [x] Phase 1: MediaPipe 21-landmark tracker + custom anatomical rig renderer + Desktop GUI
 - [x] Phase 2: Geometric gesture classifier, temporal debouncing & live HUD
-- [ ] Phase 3: Configurable Desktop / OS gesture controller
+- [x] Phase 3: Configurable Desktop / OS gesture controller (`pynput`)
 - [ ] Phase 4: Static image test suite & CLI packaging
 
 ---

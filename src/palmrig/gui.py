@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 
+from .actions import ActionConfig, ActionController
 from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
 from .config import AppConfig, ScrcpyConfig, load_config, save_config
 from .gestures import GestureClassifier, GestureDebouncer
@@ -77,6 +78,7 @@ class PalmRigGUI(tk.Tk):
         self.var_mirror = tk.BooleanVar(value=self._cfg.mirror)
         self.var_show_rig = tk.BooleanVar(value=self._cfg.show_rig)
         self.var_show_hud = tk.BooleanVar(value=self._cfg.show_hud)
+        self.var_arm_control = tk.BooleanVar(value=self._cfg.actions.enabled)
         self.var_max_hands = tk.IntVar(value=self._cfg.max_hands)
 
         self.var_scrcpy_path = tk.StringVar(value=self._cfg.scrcpy.scrcpy_path)
@@ -225,10 +227,23 @@ class PalmRigGUI(tk.Tk):
         ttk.Checkbutton(sidebar, text="Show Gesture HUD", variable=self.var_show_hud).pack(anchor="w", pady=2)
 
         hands_row = ttk.Frame(sidebar)
-        hands_row.pack(fill=tk.X, pady=(4, 10))
+        hands_row.pack(fill=tk.X, pady=(4, 6))
         ttk.Label(hands_row, text="Max Hands:").pack(side=tk.LEFT)
         ttk.Radiobutton(hands_row, text="1", variable=self.var_max_hands, value=1).pack(side=tk.RIGHT, padx=(6, 0))
         ttk.Radiobutton(hands_row, text="2", variable=self.var_max_hands, value=2).pack(side=tk.RIGHT)
+
+        # OS Control (Phase 3)
+        ttk.Label(sidebar, text="OS CONTROL (PHASE 3)", style="Header.TLabel").pack(anchor="w", pady=(6, 2))
+        ttk.Checkbutton(
+            sidebar,
+            text="Arm Desktop Control (Mouse / Scroll / Keys)",
+            variable=self.var_arm_control,
+        ).pack(anchor="w", pady=2)
+        ttk.Label(
+            sidebar,
+            text="POINT: Move | PINCH: Drag | PEACE: Scroll | OK: R-Click",
+            style="Muted.TLabel",
+        ).pack(anchor="w", pady=(0, 8))
 
         # Action Buttons
         self.btn_start = tk.Button(
@@ -323,6 +338,7 @@ class PalmRigGUI(tk.Tk):
                 camera_fps=int(self.var_scrcpy_fps.get()),
                 extra_args=self.var_scrcpy_extra.get().strip(),
             ),
+            actions=ActionConfig(enabled=bool(self.var_arm_control.get())),
         )
 
     def _save_current_config(self) -> None:
@@ -380,43 +396,52 @@ class PalmRigGUI(tk.Tk):
             classifier = GestureClassifier()
             debouncer = GestureDebouncer(min_frames=4)
             hud = HUDRenderer()
+            controller = ActionController(config=cfg.actions)
             prev_time = time.perf_counter()
 
-            with HandTracker(running_mode="VIDEO", max_num_hands=cfg.max_hands) as tracker:
-                while not self._stop_event.is_set():
-                    ok, frame = source.read()
-                    if not ok or frame is None:
-                        time.sleep(0.01)
-                        continue
+            try:
+                with HandTracker(running_mode="VIDEO", max_num_hands=cfg.max_hands) as tracker:
+                    while not self._stop_event.is_set():
+                        ok, frame = source.read()
+                        if not ok or frame is None:
+                            time.sleep(0.01)
+                            continue
 
-                    if self.var_mirror.get():
-                        frame = cv2.flip(frame, 1)
+                        if self.var_mirror.get():
+                            frame = cv2.flip(frame, 1)
 
-                    hands = tracker.detect(frame, timestamp_ms=int(time.perf_counter() * 1000))
-                    gestures = [
-                        debouncer.update(h.handedness, classifier.classify(h))
-                        for h in hands
-                    ]
-                    debouncer.prune({h.handedness for h in hands})
+                        hands = tracker.detect(frame, timestamp_ms=int(time.perf_counter() * 1000))
+                        gestures = [
+                            debouncer.update(h.handedness, classifier.classify(h))
+                            for h in hands
+                        ]
+                        debouncer.prune({h.handedness for h in hands})
 
-                    rendered = renderer.draw(frame, hands) if self.var_show_rig.get() else frame
-                    if self.var_show_hud.get():
-                        rendered = hud.draw(rendered, hands, gestures)
+                        controller.set_armed(bool(self.var_arm_control.get()))
+                        action_status = controller.process(hands, gestures)
 
-                    with self._frame_lock:
-                        self._latest_bgr = rendered.copy()
+                        rendered = renderer.draw(frame, hands) if self.var_show_rig.get() else frame
+                        if self.var_show_hud.get():
+                            rendered = hud.draw(rendered, hands, gestures, action_status=action_status)
 
-                    now = time.perf_counter()
-                    fps = 1.0 / max(1e-6, now - prev_time)
-                    prev_time = now
+                        with self._frame_lock:
+                            self._latest_bgr = rendered.copy()
 
-                    rgb = cv2.cvtColor(rendered, cv2.COLOR_BGR2RGB)
-                    pil_img = Image.fromarray(rgb)
-                    hand_summary = (
-                        ", ".join(f"{h.handedness}: {g.name}" for h, g in zip(hands, gestures))
-                        or "None"
-                    )
-                    self.after(0, lambda img=pil_img, f=fps, n=len(hands), hs=hand_summary: self._update_frame(img, f, n, hs))
+                        now = time.perf_counter()
+                        fps = 1.0 / max(1e-6, now - prev_time)
+                        prev_time = now
+
+                        rgb = cv2.cvtColor(rendered, cv2.COLOR_BGR2RGB)
+                        pil_img = Image.fromarray(rgb)
+                        hand_summary = (
+                            ", ".join(f"{h.handedness}: {g.name}" for h, g in zip(hands, gestures))
+                            or "None"
+                        )
+                        if controller.armed:
+                            hand_summary = f"{hand_summary} | OS: {action_status}"
+                        self.after(0, lambda img=pil_img, f=fps, n=len(hands), hs=hand_summary: self._update_frame(img, f, n, hs))
+            finally:
+                controller.release_all()
         except Exception as exc:  # noqa: BLE001
             err_msg = str(exc).splitlines()[0] if str(exc) else "Unknown camera error"
             self.after(0, lambda m=err_msg: self._on_worker_error(m))

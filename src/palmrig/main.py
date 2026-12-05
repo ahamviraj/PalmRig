@@ -8,6 +8,7 @@ from pathlib import Path
 
 import cv2
 
+from .actions import ActionConfig, ActionController
 from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
 from .config import DEFAULT_SCRCPY_PATH
 from .gestures import GestureClassifier, GestureDebouncer
@@ -71,6 +72,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=None, help="Optional output path when using --image")
     parser.add_argument("--no-mirror", action="store_true", help="Disable horizontal flip on live camera frames")
     parser.add_argument("--no-hud", action="store_true", help="Disable gesture HUD overlay")
+    parser.add_argument("--control", action="store_true", help="Arm Phase 3 OS desktop control (mouse/scroll/keys)")
     parser.add_argument("--max-hands", type=int, default=2, help="Maximum hands to track (default: 2)")
     return parser.parse_args()
 
@@ -106,11 +108,19 @@ def run_image(image_path: Path, output_path: Path | None, max_hands: int, show_h
     return 0
 
 
-def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: int, show_hud: bool) -> int:
+def run_live(
+    source: CameraSource,
+    source_label: str,
+    mirror: bool,
+    max_hands: int,
+    show_hud: bool,
+    arm_control: bool,
+) -> int:
     renderer = RigRenderer()
     classifier = GestureClassifier()
     debouncer = GestureDebouncer(min_frames=4)
     hud = HUDRenderer()
+    controller = ActionController(config=ActionConfig(enabled=arm_control))
     prev_time = time.perf_counter()
 
     try:
@@ -129,13 +139,22 @@ def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: i
                 gestures = [debouncer.update(h.handedness, classifier.classify(h)) for h in hands]
                 debouncer.prune({h.handedness for h in hands})
 
+                action_status = controller.process(hands, gestures) if arm_control else None
+
                 now = time.perf_counter()
                 fps = 1.0 / max(1e-6, now - prev_time)
                 prev_time = now
 
                 rendered = renderer.draw(frame, hands)
                 if show_hud:
-                    rendered = hud.draw(rendered, hands, gestures, fps=fps, source_label=source_label)
+                    rendered = hud.draw(
+                        rendered,
+                        hands,
+                        gestures,
+                        fps=fps,
+                        source_label=source_label,
+                        action_status=action_status,
+                    )
 
                 cv2.imshow("PalmRig", rendered)
 
@@ -143,6 +162,7 @@ def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: i
                 if key in (ord("q"), ord("Q"), 27):
                     break
     finally:
+        controller.release_all()
         source.release()
         cv2.destroyAllWindows()
     return 0
@@ -177,7 +197,14 @@ def main() -> int:
         print(f"Error: {exc}")
         return 1
 
-    return run_live(source, label, mirror=not args.no_mirror, max_hands=args.max_hands, show_hud=not args.no_hud)
+    return run_live(
+        source,
+        label,
+        mirror=not args.no_mirror,
+        max_hands=args.max_hands,
+        show_hud=not args.no_hud,
+        arm_control=args.control,
+    )
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
+from .actions import ActionConfig, DEFAULT_BINDINGS
 from .camera import DEFAULT_SCRCPY_PATH
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "palmrig_config.json"
@@ -35,6 +36,7 @@ class AppConfig:
     show_rig: bool = True
     show_hud: bool = True
     scrcpy: ScrcpyConfig = field(default_factory=ScrcpyConfig)
+    actions: ActionConfig = field(default_factory=ActionConfig)
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:
@@ -52,6 +54,15 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:
             camera_fps=int(scrcpy_raw.get("camera_fps", 30)),
             extra_args=str(scrcpy_raw.get("extra_args", "")),
         )
+        act_raw = raw.get("actions", {})
+        actions_cfg = ActionConfig(
+            enabled=bool(act_raw.get("enabled", False)),
+            cursor_smoothing=float(act_raw.get("cursor_smoothing", 0.35)),
+            active_margin=float(act_raw.get("active_margin", 0.15)),
+            scroll_speed=int(act_raw.get("scroll_speed", 3)),
+            action_cooldown_s=float(act_raw.get("action_cooldown_s", 0.55)),
+            bindings=dict(act_raw.get("bindings", DEFAULT_BINDINGS)),
+        )
         return AppConfig(
             source_mode=raw.get("source_mode", "local"),
             local_camera_index=int(raw.get("local_camera_index", 0)),
@@ -60,6 +71,7 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:
             show_rig=bool(raw.get("show_rig", True)),
             show_hud=bool(raw.get("show_hud", True)),
             scrcpy=scrcpy_cfg,
+            actions=actions_cfg,
         )
     except Exception:  # noqa: BLE001
         return AppConfig()
