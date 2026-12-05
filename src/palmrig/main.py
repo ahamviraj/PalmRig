@@ -135,7 +135,7 @@ def run_live(
                     frame = cv2.flip(frame, 1)
 
                 timestamp_ms = int(time.perf_counter() * 1000)
-                hands = tracker.detect(frame, timestamp_ms=timestamp_ms)
+                hands = tracker.detect(frame, timestamp_ms=timestamp_ms, mirrored=mirror)
                 gestures = [debouncer.update(h.handedness, classifier.classify(h)) for h in hands]
                 debouncer.prune({h.handedness for h in hands})
 

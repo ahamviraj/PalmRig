@@ -18,6 +18,7 @@ DEFAULT_MODEL_URL = (
     "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 )
 DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "hand_landmarker.task"
+_FLIP_HANDEDNESS = {"Left": "Right", "Right": "Left"}
 
 
 @dataclass(slots=True)
@@ -83,9 +84,18 @@ class HandTracker:
         self._landmarker.close()
 
     def detect(
-        self, frame_bgr: np.ndarray, timestamp_ms: int | None = None
+        self,
+        frame_bgr: np.ndarray,
+        timestamp_ms: int | None = None,
+        *,
+        mirrored: bool = False,
     ) -> list[TrackedHand]:
-        """Run hand landmark detection on a BGR frame."""
+        """Run hand landmark detection on a BGR frame.
+
+        MediaPipe assumes selfie-mirrored input; when ``mirrored`` is False
+        (e.g. static photos or unflipped cameras), Left/Right labels are
+        corrected to match the real-world hand.
+        """
         if frame_bgr is None or frame_bgr.size == 0:
             return []
 
@@ -107,7 +117,8 @@ class HandTracker:
 
         for idx, hand_landmarks in enumerate(result.hand_landmarks):
             handedness_list = result.handedness[idx] if idx < len(result.handedness) else []
-            label = handedness_list[0].category_name if handedness_list else f"Hand{idx}"
+            raw_label = handedness_list[0].category_name if handedness_list else f"Hand{idx}"
+            label = raw_label if mirrored else _FLIP_HANDEDNESS.get(raw_label, raw_label)
             score = float(handedness_list[0].score) if handedness_list else 0.0
             active_labels.add(label)
 

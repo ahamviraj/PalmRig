@@ -445,10 +445,15 @@ class PalmRigGUI(tk.Tk):
                             time.sleep(0.01)
                             continue
 
-                        if self.var_mirror.get():
+                        is_mirrored = bool(self.var_mirror.get())
+                        if is_mirrored:
                             frame = cv2.flip(frame, 1)
 
-                        hands = tracker.detect(frame, timestamp_ms=int(time.perf_counter() * 1000))
+                        hands = tracker.detect(
+                            frame,
+                            timestamp_ms=int(time.perf_counter() * 1000),
+                            mirrored=is_mirrored,
+                        )
                         gestures = [
                             debouncer.update(h.handedness, classifier.classify(h))
                             for h in hands

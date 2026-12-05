@@ -31,6 +31,21 @@ def test_tracker_detects_21_landmarks(image_path: Path) -> None:
     assert len(hand.landmarks_px) == 21
     assert len(hand.landmarks_norm) == 21
     assert hand.score > 0.5
+    expected_side = "Left" if "left" in image_path.name else "Right"
+    assert hand.handedness == expected_side
+
+
+def test_mirrored_flag_preserves_selfie_handedness() -> None:
+    image_path = ROOT / "palm-clean" / "left-palm.png"
+    frame = cv2.imread(str(image_path))
+    assert frame is not None
+    flipped = cv2.flip(frame, 1)
+
+    with HandTracker(running_mode="IMAGE", max_num_hands=2) as tracker:
+        hands = tracker.detect(flipped, mirrored=True)
+
+    assert len(hands) == 1
+    assert hands[0].handedness == "Left"
 
 
 def test_rig_renderer_draws_golden_wireframe() -> None:
