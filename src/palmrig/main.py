@@ -8,18 +8,27 @@ from pathlib import Path
 
 import cv2
 
-from .camera import CameraSource, LocalCamera, ScrcpyCamera
+from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
+from .config import DEFAULT_SCRCPY_PATH
+from .gui import launch_gui
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="PalmRig — Hand Tracker & Anatomical Rig HUD")
+    parser.add_argument("--gui", action="store_true", help="Launch the PalmRig desktop GUI")
     parser.add_argument("--camera", type=int, default=0, help="Local webcam index (default: 0)")
     parser.add_argument(
         "--scrcpy",
         action="store_true",
         help="Use connected Android device camera via scrcpy_with_adb instead of local webcam",
+    )
+    parser.add_argument(
+        "--scrcpy-path",
+        type=Path,
+        default=DEFAULT_SCRCPY_PATH,
+        help="Path to scrcpy.exe (default: scrcpy_with_adb/scrcpy.exe)",
     )
     parser.add_argument(
         "--scrcpy-facing",
@@ -38,6 +47,23 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help="Optional camera resolution when using --scrcpy (e.g. 1280x720)",
+    )
+    parser.add_argument(
+        "--scrcpy-fps",
+        type=int,
+        default=30,
+        help="Android camera FPS when using --scrcpy (default: 30)",
+    )
+    parser.add_argument(
+        "--scrcpy-extra",
+        type=str,
+        default="",
+        help="Extra CLI flags passed to scrcpy (e.g. '--camera-torch')",
+    )
+    parser.add_argument(
+        "--scrcpy-list",
+        action="store_true",
+        help="List available cameras on the connected Android device and exit",
     )
     parser.add_argument("--image", type=Path, default=None, help="Run on a static image instead of live camera")
     parser.add_argument("--output", type=Path, default=None, help="Optional output path when using --image")
@@ -116,15 +142,24 @@ def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: i
 
 def main() -> int:
     args = parse_args()
+    if args.gui:
+        return launch_gui()
+    if args.scrcpy_list:
+        ok, output = list_scrcpy_cameras(args.scrcpy_path)
+        print(output)
+        return 0 if ok else 1
     if args.image is not None:
         return run_image(args.image, args.output, args.max_hands)
 
     try:
         if args.scrcpy:
             source: CameraSource = ScrcpyCamera(
+                scrcpy_path=args.scrcpy_path,
                 camera_facing=args.scrcpy_facing,
                 camera_id=args.scrcpy_id,
                 camera_size=args.scrcpy_size,
+                camera_fps=args.scrcpy_fps,
+                extra_args=args.scrcpy_extra,
             )
             label = f"scrcpy:{args.scrcpy_id or args.scrcpy_facing}"
         else:

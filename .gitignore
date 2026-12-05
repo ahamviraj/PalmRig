@@ -45,3 +45,7 @@ Thumbs.db
 
 # Downloaded MediaPipe model binaries (auto-fetched on first run)
 models/*.task
+
+# Local GUI config and captured snapshots
+palmrig_config.json
+snapshots/

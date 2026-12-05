@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import msvcrt
 import os
+import shlex
 import subprocess
 import threading
 import time
@@ -68,6 +69,7 @@ class ScrcpyCamera:
         camera_id: str | None = None,
         camera_size: str | None = None,
         camera_fps: int = 30,
+        extra_args: str | list[str] | None = None,
         startup_timeout_s: float = 12.0,
     ) -> None:
         if os.name != "nt":
@@ -111,6 +113,9 @@ class ScrcpyCamera:
             cmd.append(f"--camera-id={camera_id}")
         else:
             cmd.append(f"--camera-facing={camera_facing}")
+        if extra_args:
+            parsed = shlex.split(extra_args) if isinstance(extra_args, str) else list(extra_args)
+            cmd.extend(parsed)
 
         self._proc = subprocess.Popen(
             cmd,
@@ -199,3 +204,23 @@ class ScrcpyCamera:
             self._h_pipe = -1
         if self._thread.is_alive():
             self._thread.join(timeout=1)
+
+
+def list_scrcpy_cameras(scrcpy_path: Path = DEFAULT_SCRCPY_PATH, timeout_s: float = 8.0) -> tuple[bool, str]:
+    """Query connected Android device cameras via `scrcpy --list-cameras`."""
+    if not scrcpy_path.exists():
+        return False, f"scrcpy executable not found at '{scrcpy_path}'"
+    try:
+        proc = subprocess.run(
+            [str(scrcpy_path), "--list-cameras"],
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+        output = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+        return proc.returncode == 0, output.strip()
+    except subprocess.TimeoutExpired:
+        return False, "Timed out running scrcpy --list-cameras."
+    except Exception as exc:  # noqa: BLE001
+        return False, f"Failed to run scrcpy: {exc}"
