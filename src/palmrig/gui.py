@@ -14,6 +14,8 @@ from PIL import Image, ImageTk
 
 from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
 from .config import AppConfig, ScrcpyConfig, load_config, save_config
+from .gestures import GestureClassifier, GestureDebouncer
+from .hud import HUDRenderer
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
 
@@ -74,6 +76,7 @@ class PalmRigGUI(tk.Tk):
         self.var_local_cam = tk.IntVar(value=self._cfg.local_camera_index)
         self.var_mirror = tk.BooleanVar(value=self._cfg.mirror)
         self.var_show_rig = tk.BooleanVar(value=self._cfg.show_rig)
+        self.var_show_hud = tk.BooleanVar(value=self._cfg.show_hud)
         self.var_max_hands = tk.IntVar(value=self._cfg.max_hands)
 
         self.var_scrcpy_path = tk.StringVar(value=self._cfg.scrcpy.scrcpy_path)
@@ -219,6 +222,7 @@ class PalmRigGUI(tk.Tk):
         ttk.Label(sidebar, text="TRACKING & DISPLAY", style="Header.TLabel").pack(anchor="w", pady=(8, 4))
         ttk.Checkbutton(sidebar, text="Mirror Video", variable=self.var_mirror).pack(anchor="w", pady=2)
         ttk.Checkbutton(sidebar, text="Show Golden Wireframe Rig", variable=self.var_show_rig).pack(anchor="w", pady=2)
+        ttk.Checkbutton(sidebar, text="Show Gesture HUD", variable=self.var_show_hud).pack(anchor="w", pady=2)
 
         hands_row = ttk.Frame(sidebar)
         hands_row.pack(fill=tk.X, pady=(4, 10))
@@ -310,6 +314,7 @@ class PalmRigGUI(tk.Tk):
             mirror=bool(self.var_mirror.get()),
             max_hands=int(self.var_max_hands.get()),
             show_rig=bool(self.var_show_rig.get()),
+            show_hud=bool(self.var_show_hud.get()),
             scrcpy=ScrcpyConfig(
                 scrcpy_path=self.var_scrcpy_path.get().strip(),
                 camera_facing=self.var_scrcpy_facing.get(),  # type: ignore[arg-type]
@@ -372,6 +377,9 @@ class PalmRigGUI(tk.Tk):
 
             self.after(0, lambda: self._set_status(f"Streaming from {label}", ok=True))
             renderer = RigRenderer()
+            classifier = GestureClassifier()
+            debouncer = GestureDebouncer(min_frames=4)
+            hud = HUDRenderer()
             prev_time = time.perf_counter()
 
             with HandTracker(running_mode="VIDEO", max_num_hands=cfg.max_hands) as tracker:
@@ -385,7 +393,15 @@ class PalmRigGUI(tk.Tk):
                         frame = cv2.flip(frame, 1)
 
                     hands = tracker.detect(frame, timestamp_ms=int(time.perf_counter() * 1000))
+                    gestures = [
+                        debouncer.update(h.handedness, classifier.classify(h))
+                        for h in hands
+                    ]
+                    debouncer.prune({h.handedness for h in hands})
+
                     rendered = renderer.draw(frame, hands) if self.var_show_rig.get() else frame
+                    if self.var_show_hud.get():
+                        rendered = hud.draw(rendered, hands, gestures)
 
                     with self._frame_lock:
                         self._latest_bgr = rendered.copy()
@@ -396,7 +412,10 @@ class PalmRigGUI(tk.Tk):
 
                     rgb = cv2.cvtColor(rendered, cv2.COLOR_BGR2RGB)
                     pil_img = Image.fromarray(rgb)
-                    hand_summary = ", ".join(h.handedness for h in hands) or "None"
+                    hand_summary = (
+                        ", ".join(f"{h.handedness}: {g.name}" for h, g in zip(hands, gestures))
+                        or "None"
+                    )
                     self.after(0, lambda img=pil_img, f=fps, n=len(hands), hs=hand_summary: self._update_frame(img, f, n, hs))
         except Exception as exc:  # noqa: BLE001
             err_msg = str(exc).splitlines()[0] if str(exc) else "Unknown camera error"

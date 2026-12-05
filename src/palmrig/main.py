@@ -10,7 +10,9 @@ import cv2
 
 from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
 from .config import DEFAULT_SCRCPY_PATH
+from .gestures import GestureClassifier, GestureDebouncer
 from .gui import launch_gui
+from .hud import HUDRenderer
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
 
@@ -68,22 +70,30 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--image", type=Path, default=None, help="Run on a static image instead of live camera")
     parser.add_argument("--output", type=Path, default=None, help="Optional output path when using --image")
     parser.add_argument("--no-mirror", action="store_true", help="Disable horizontal flip on live camera frames")
+    parser.add_argument("--no-hud", action="store_true", help="Disable gesture HUD overlay")
     parser.add_argument("--max-hands", type=int, default=2, help="Maximum hands to track (default: 2)")
     return parser.parse_args()
 
 
-def run_image(image_path: Path, output_path: Path | None, max_hands: int) -> int:
+def run_image(image_path: Path, output_path: Path | None, max_hands: int, show_hud: bool) -> int:
     frame = cv2.imread(str(image_path))
     if frame is None:
         print(f"Error: could not read image '{image_path}'")
         return 1
 
     renderer = RigRenderer()
+    classifier = GestureClassifier()
+    hud = HUDRenderer()
     with HandTracker(running_mode="IMAGE", max_num_hands=max_hands) as tracker:
         hands = tracker.detect(frame)
 
+    gestures = [classifier.classify(h) for h in hands]
     rendered = renderer.draw(frame, hands)
-    print(f"Detected {len(hands)} hand(s): {[f'{h.handedness} ({h.score:.2f})' for h in hands]}")
+    if show_hud:
+        rendered = hud.draw(rendered, hands, gestures)
+
+    summary = [f"{h.handedness}:{g.name} ({h.score:.2f})" for h, g in zip(hands, gestures)]
+    print(f"Detected {len(hands)} hand(s): {summary}")
 
     if output_path is not None:
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -96,8 +106,11 @@ def run_image(image_path: Path, output_path: Path | None, max_hands: int) -> int
     return 0
 
 
-def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: int) -> int:
+def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: int, show_hud: bool) -> int:
     renderer = RigRenderer()
+    classifier = GestureClassifier()
+    debouncer = GestureDebouncer(min_frames=4)
+    hud = HUDRenderer()
     prev_time = time.perf_counter()
 
     try:
@@ -113,22 +126,17 @@ def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: i
 
                 timestamp_ms = int(time.perf_counter() * 1000)
                 hands = tracker.detect(frame, timestamp_ms=timestamp_ms)
-                rendered = renderer.draw(frame, hands)
+                gestures = [debouncer.update(h.handedness, classifier.classify(h)) for h in hands]
+                debouncer.prune({h.handedness for h in hands})
 
                 now = time.perf_counter()
                 fps = 1.0 / max(1e-6, now - prev_time)
                 prev_time = now
 
-                cv2.putText(
-                    rendered,
-                    f"PalmRig [{source_label}] | Hands: {len(hands)} | FPS: {fps:.1f} | Q/Esc to quit",
-                    (14, 30),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.65,
-                    (0, 200, 255),
-                    2,
-                    cv2.LINE_AA,
-                )
+                rendered = renderer.draw(frame, hands)
+                if show_hud:
+                    rendered = hud.draw(rendered, hands, gestures, fps=fps, source_label=source_label)
+
                 cv2.imshow("PalmRig", rendered)
 
                 key = cv2.waitKey(1) & 0xFF
@@ -149,7 +157,7 @@ def main() -> int:
         print(output)
         return 0 if ok else 1
     if args.image is not None:
-        return run_image(args.image, args.output, args.max_hands)
+        return run_image(args.image, args.output, args.max_hands, show_hud=not args.no_hud)
 
     try:
         if args.scrcpy:
@@ -169,7 +177,7 @@ def main() -> int:
         print(f"Error: {exc}")
         return 1
 
-    return run_live(source, label, mirror=not args.no_mirror, max_hands=args.max_hands)
+    return run_live(source, label, mirror=not args.no_mirror, max_hands=args.max_hands, show_hud=not args.no_hud)
 
 
 if __name__ == "__main__":

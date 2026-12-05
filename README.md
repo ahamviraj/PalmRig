@@ -33,8 +33,8 @@ See [PLAN.md](PLAN.md) for the full architecture and engineering plan.
 
 - [x] Reference palm assets (`palm-raw/`, `palm-clean/`, `mock-tracked/`)
 - [x] Project architecture & engineering plan (`PLAN.md`)
-- [ ] Phase 1: MediaPipe 21-landmark tracker + custom anatomical rig renderer
-- [ ] Phase 2: Geometric gesture classifier, temporal debouncing & live HUD
+- [x] Phase 1: MediaPipe 21-landmark tracker + custom anatomical rig renderer + Desktop GUI
+- [x] Phase 2: Geometric gesture classifier, temporal debouncing & live HUD
 - [ ] Phase 3: Configurable Desktop / OS gesture controller
 - [ ] Phase 4: Static image test suite & CLI packaging
 

@@ -33,6 +33,7 @@ class AppConfig:
     mirror: bool = True
     max_hands: int = 2
     show_rig: bool = True
+    show_hud: bool = True
     scrcpy: ScrcpyConfig = field(default_factory=ScrcpyConfig)
 
 
@@ -57,6 +58,7 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:
             mirror=bool(raw.get("mirror", True)),
             max_hands=int(raw.get("max_hands", 2)),
             show_rig=bool(raw.get("show_rig", True)),
+            show_hud=bool(raw.get("show_hud", True)),
             scrcpy=scrcpy_cfg,
         )
     except Exception:  # noqa: BLE001
