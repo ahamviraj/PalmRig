@@ -90,10 +90,25 @@ class GestureClassifier:
         if not thumb_ext and not idx_ext and not mid_ext and not ring_ext and not pinky_ext:
             return GestureResult("FIST", 0.93, states)
 
-        if idx_ext and not mid_ext and not ring_ext and not pinky_ext:
+        if not thumb_ext and not idx_ext and mid_ext and not ring_ext and not pinky_ext:
+            return GestureResult("INSULT", 0.92, states)
+
+        if idx_ext and pinky_ext and not mid_ext and not ring_ext:
+            return GestureResult("SWAG", 0.92, states)
+
+        if thumb_ext and idx_ext and mid_ext and not ring_ext and not pinky_ext:
+            return GestureResult("GUN", 0.91, states)
+
+        if thumb_ext and idx_ext and not mid_ext and not ring_ext and not pinky_ext:
+            thumb_idx_pip = _dist(pts[4], pts[6]) / palm_scale
+            if pinch_ratio < 1.05 or thumb_idx_pip < 0.85:
+                return GestureResult("LOVE", 0.90, states)
+            return GestureResult("SWAG", 0.90, states)
+
+        if not thumb_ext and idx_ext and not mid_ext and not ring_ext and not pinky_ext:
             return GestureResult("POINT", 0.92, states)
 
-        if idx_ext and mid_ext and not ring_ext and not pinky_ext:
+        if not thumb_ext and idx_ext and mid_ext and not ring_ext and not pinky_ext:
             return GestureResult("PEACE", 0.92, states)
 
         if thumb_ext and not idx_ext and not mid_ext and not ring_ext and not pinky_ext:
@@ -102,6 +117,30 @@ class GestureClassifier:
                 return GestureResult("THUMBS_UP", 0.90, states)
 
         return GestureResult("UNKNOWN", 0.50, states)
+
+    def classify_frame(self, hands: list[TrackedHand]) -> list[GestureResult]:
+        """Classify all hands in a frame, including two-hand gestures like LOVE (heart)."""
+        results = [self.classify(h) for h in hands]
+        if len(hands) == 2 and self._is_two_hand_heart(hands[0], hands[1]):
+            return [
+                GestureResult("LOVE", 0.94, r.finger_states)
+                for r in results
+            ]
+        return results
+
+    @staticmethod
+    def _is_two_hand_heart(h0: TrackedHand, h1: TrackedHand) -> bool:
+        p0 = np.array([(x, y) for x, y, _ in h0.landmarks_norm], dtype=np.float32)
+        p1 = np.array([(x, y) for x, y, _ in h1.landmarks_norm], dtype=np.float32)
+        if len(p0) < 21 or len(p1) < 21:
+            return False
+        avg_scale = (_dist(p0[0], p0[9]) + _dist(p1[0], p1[9])) * 0.5
+        if avg_scale < 1e-4:
+            return False
+        thumb_dist = _dist(p0[4], p1[4]) / avg_scale
+        index_dist = _dist(p0[8], p1[8]) / avg_scale
+        thumbs_below_indices = p0[4][1] > p0[8][1] and p1[4][1] > p1[8][1]
+        return thumb_dist < 0.45 and index_dist < 0.55 and thumbs_below_indices
 
 
 class GestureDebouncer:

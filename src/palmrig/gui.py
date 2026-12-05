@@ -600,9 +600,10 @@ class PalmRigGUI(tk.Tk):
                             timestamp_ms=int(time.perf_counter() * 1000),
                             mirrored=is_mirrored,
                         )
+                        raw_gestures = classifier.classify_frame(hands)
                         gestures = [
-                            debouncer.update(h.handedness, classifier.classify(h))
-                            for h in hands
+                            debouncer.update(h.handedness, raw_g)
+                            for h, raw_g in zip(hands, raw_gestures)
                         ]
                         debouncer.prune({h.handedness for h in hands})
 
@@ -687,7 +688,7 @@ class BindingEditorDialog(tk.Toplevel):
     ) -> None:
         super().__init__(parent)
         self.title("Gesture Bindings & Sensitivity")
-        self.geometry("460x560")
+        self.geometry("460x680")
         self.resizable(False, False)
         self.configure(bg=BG_GLASS)
         self.transient(parent)

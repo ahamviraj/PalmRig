@@ -17,6 +17,10 @@ DEFAULT_BINDINGS: dict[str, str] = {
     "PEACE": "scroll_mode",
     "OK": "right_click",
     "THUMBS_UP": "key:volume_up",
+    "GUN": "neutral",
+    "SWAG": "neutral",
+    "LOVE": "neutral",
+    "INSULT": "neutral",
     "FIST": "neutral",
     "OPEN_PALM": "neutral",
 }

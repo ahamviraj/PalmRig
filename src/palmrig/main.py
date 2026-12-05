@@ -89,7 +89,7 @@ def run_image(image_path: Path, output_path: Path | None, max_hands: int, show_h
     with HandTracker(running_mode="IMAGE", max_num_hands=max_hands) as tracker:
         hands = tracker.detect(frame)
 
-    gestures = [classifier.classify(h) for h in hands]
+    gestures = classifier.classify_frame(hands)
     rendered = renderer.draw(frame, hands)
     if show_hud:
         rendered = hud.draw(rendered, hands, gestures)
@@ -136,7 +136,8 @@ def run_live(
 
                 timestamp_ms = int(time.perf_counter() * 1000)
                 hands = tracker.detect(frame, timestamp_ms=timestamp_ms, mirrored=mirror)
-                gestures = [debouncer.update(h.handedness, classifier.classify(h)) for h in hands]
+                raw_gestures = classifier.classify_frame(hands)
+                gestures = [debouncer.update(h.handedness, rg) for h, rg in zip(hands, raw_gestures)]
                 debouncer.prune({h.handedness for h in hands})
 
                 action_status = controller.process(hands, gestures) if arm_control else None

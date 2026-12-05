@@ -134,3 +134,26 @@ def test_hud_renderer_draws_badge() -> None:
     rendered = HUDRenderer().draw(frame, [hand], [gesture], fps=30.0, source_label="cam:0")
     assert rendered.shape == frame.shape
     assert rendered.sum() > 0
+
+
+GESTURE_MOCK_CASES = [
+    (ROOT / "gesture-mock" / "gun.png", "GUN"),
+    (ROOT / "gesture-mock" / "insult.jpg", "INSULT"),
+    (ROOT / "gesture-mock" / "love.jpg", "LOVE"),
+    (ROOT / "gesture-mock" / "love-2.png", "LOVE"),
+    (ROOT / "gesture-mock" / "swag.png", "SWAG"),
+    (ROOT / "gesture-mock" / "swag-2.png", "SWAG"),
+]
+
+
+@pytest.mark.parametrize("image_path,expected_gesture", GESTURE_MOCK_CASES, ids=lambda x: x.name if isinstance(x, Path) else x)
+def test_gesture_mock_images(image_path: Path, expected_gesture: str) -> None:
+    frame = cv2.imread(str(image_path))
+    assert frame is not None, f"Failed to load {image_path}"
+
+    with HandTracker(running_mode="IMAGE", max_num_hands=2) as tracker:
+        hands = tracker.detect(frame, mirrored=False)
+
+    assert len(hands) >= 1
+    results = GestureClassifier().classify_frame(hands)
+    assert all(r.name == expected_gesture for r in results)
