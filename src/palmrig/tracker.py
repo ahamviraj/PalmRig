@@ -94,13 +94,13 @@ class HandTracker:
         frame_bgr: np.ndarray,
         timestamp_ms: int | None = None,
         *,
-        mirrored: bool = False,
+        mirrored: bool = True,
     ) -> list[TrackedHand]:
         """Run hand landmark detection on a BGR frame.
 
-        MediaPipe assumes selfie-mirrored input; when ``mirrored`` is False
-        (e.g. static photos or unflipped cameras), Left/Right labels are
-        corrected to match the real-world hand.
+        MediaPipe HandLandmarker expects unmirrored input; when ``mirrored`` is
+        True (selfie/flipped view), Left/Right labels are swapped to match the
+        user's real-world hand.
         """
         if frame_bgr is None or frame_bgr.size == 0:
             return []
@@ -124,7 +124,7 @@ class HandTracker:
         for idx, hand_landmarks in enumerate(result.hand_landmarks):
             handedness_list = result.handedness[idx] if idx < len(result.handedness) else []
             raw_label = handedness_list[0].category_name if handedness_list else f"Hand{idx}"
-            label = raw_label if mirrored else _FLIP_HANDEDNESS.get(raw_label, raw_label)
+            label = _FLIP_HANDEDNESS.get(raw_label, raw_label) if mirrored else raw_label
             score = float(handedness_list[0].score) if handedness_list else 0.0
             active_labels.add(label)
 
