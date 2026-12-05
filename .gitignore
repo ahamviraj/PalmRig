@@ -42,3 +42,6 @@ Thumbs.db
 # Environment variables
 .env
 .env.local
+
+# Downloaded MediaPipe model binaries (auto-fetched on first run)
+models/*.task

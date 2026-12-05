@@ -56,6 +56,14 @@ python -m venv .venv
 
 # Install dependencies
 pip install -r requirements.txt
+
+# Run with local machine webcam (default)
+PYTHONPATH=src python -m palmrig.main
+
+# Run with connected Android device camera via scrcpy_with_adb
+PYTHONPATH=src python -m palmrig.main --scrcpy
+# Optional scrcpy flags:
+# PYTHONPATH=src python -m palmrig.main --scrcpy --scrcpy-facing back --scrcpy-size 1280x720
 ```
 
 ---

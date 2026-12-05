@@ -1,0 +1,141 @@
+"""CLI entry point for PalmRig Phase 1 live webcam and static image tracking."""
+
+from __future__ import annotations
+
+import argparse
+import time
+from pathlib import Path
+
+import cv2
+
+from .camera import CameraSource, LocalCamera, ScrcpyCamera
+from .rig_renderer import RigRenderer
+from .tracker import HandTracker
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="PalmRig — Hand Tracker & Anatomical Rig HUD")
+    parser.add_argument("--camera", type=int, default=0, help="Local webcam index (default: 0)")
+    parser.add_argument(
+        "--scrcpy",
+        action="store_true",
+        help="Use connected Android device camera via scrcpy_with_adb instead of local webcam",
+    )
+    parser.add_argument(
+        "--scrcpy-facing",
+        choices=("front", "back", "external"),
+        default="front",
+        help="Android camera facing when using --scrcpy (default: front)",
+    )
+    parser.add_argument(
+        "--scrcpy-id",
+        type=str,
+        default=None,
+        help="Explicit Android camera ID when using --scrcpy (overrides --scrcpy-facing)",
+    )
+    parser.add_argument(
+        "--scrcpy-size",
+        type=str,
+        default=None,
+        help="Optional camera resolution when using --scrcpy (e.g. 1280x720)",
+    )
+    parser.add_argument("--image", type=Path, default=None, help="Run on a static image instead of live camera")
+    parser.add_argument("--output", type=Path, default=None, help="Optional output path when using --image")
+    parser.add_argument("--no-mirror", action="store_true", help="Disable horizontal flip on live camera frames")
+    parser.add_argument("--max-hands", type=int, default=2, help="Maximum hands to track (default: 2)")
+    return parser.parse_args()
+
+
+def run_image(image_path: Path, output_path: Path | None, max_hands: int) -> int:
+    frame = cv2.imread(str(image_path))
+    if frame is None:
+        print(f"Error: could not read image '{image_path}'")
+        return 1
+
+    renderer = RigRenderer()
+    with HandTracker(running_mode="IMAGE", max_num_hands=max_hands) as tracker:
+        hands = tracker.detect(frame)
+
+    rendered = renderer.draw(frame, hands)
+    print(f"Detected {len(hands)} hand(s): {[f'{h.handedness} ({h.score:.2f})' for h in hands]}")
+
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(output_path), rendered)
+        print(f"Saved rendered output to '{output_path}'")
+    else:
+        cv2.imshow("PalmRig — Static Image", rendered)
+        cv2.waitKey(0)
+        cv2.destroyAllWindows()
+    return 0
+
+
+def run_live(source: CameraSource, source_label: str, mirror: bool, max_hands: int) -> int:
+    renderer = RigRenderer()
+    prev_time = time.perf_counter()
+
+    try:
+        with HandTracker(running_mode="VIDEO", max_num_hands=max_hands) as tracker:
+            while True:
+                ok, frame = source.read()
+                if not ok or frame is None:
+                    time.sleep(0.01)
+                    continue
+
+                if mirror:
+                    frame = cv2.flip(frame, 1)
+
+                timestamp_ms = int(time.perf_counter() * 1000)
+                hands = tracker.detect(frame, timestamp_ms=timestamp_ms)
+                rendered = renderer.draw(frame, hands)
+
+                now = time.perf_counter()
+                fps = 1.0 / max(1e-6, now - prev_time)
+                prev_time = now
+
+                cv2.putText(
+                    rendered,
+                    f"PalmRig [{source_label}] | Hands: {len(hands)} | FPS: {fps:.1f} | Q/Esc to quit",
+                    (14, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.65,
+                    (0, 200, 255),
+                    2,
+                    cv2.LINE_AA,
+                )
+                cv2.imshow("PalmRig", rendered)
+
+                key = cv2.waitKey(1) & 0xFF
+                if key in (ord("q"), ord("Q"), 27):
+                    break
+    finally:
+        source.release()
+        cv2.destroyAllWindows()
+    return 0
+
+
+def main() -> int:
+    args = parse_args()
+    if args.image is not None:
+        return run_image(args.image, args.output, args.max_hands)
+
+    try:
+        if args.scrcpy:
+            source: CameraSource = ScrcpyCamera(
+                camera_facing=args.scrcpy_facing,
+                camera_id=args.scrcpy_id,
+                camera_size=args.scrcpy_size,
+            )
+            label = f"scrcpy:{args.scrcpy_id or args.scrcpy_facing}"
+        else:
+            source = LocalCamera(args.camera)
+            label = f"cam:{args.camera}"
+    except (RuntimeError, FileNotFoundError) as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    return run_live(source, label, mirror=not args.no_mirror, max_hands=args.max_hands)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
