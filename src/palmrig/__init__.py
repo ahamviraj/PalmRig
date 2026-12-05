@@ -6,6 +6,7 @@ from .gestures import GestureClassifier, GestureDebouncer, GestureResult
 from .hud import HUDRenderer
 from .rig_renderer import RigRenderer, RigStyle
 from .tracker import HandTracker, TrackedHand
+from .xray_portal import XRayPortalRenderer, apply_temperatural_xray, extract_portal_points
 
 __all__ = [
     "ActionConfig",
@@ -20,4 +21,7 @@ __all__ = [
     "HUDRenderer",
     "LocalCamera",
     "ScrcpyCamera",
+    "XRayPortalRenderer",
+    "apply_temperatural_xray",
+    "extract_portal_points",
 ]

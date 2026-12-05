@@ -20,6 +20,7 @@ from .hud import HUDRenderer
 from .paths import app_dir
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
+from .xray_portal import XRayPortalRenderer
 
 BG_DARK = "#0E1015"
 BG_GLASS = "#161A23"
@@ -82,6 +83,9 @@ class PalmRigGUI(tk.Tk):
         self.var_show_rig = tk.BooleanVar(value=self._cfg.show_rig)
         self.var_show_hud = tk.BooleanVar(value=self._cfg.show_hud)
         self.var_arm_control = tk.BooleanVar(value=self._cfg.actions.enabled)
+        self.var_xray = tk.BooleanVar(value=self._cfg.xray_enabled)
+        self.var_xray_filter = tk.StringVar(value=self._cfg.xray_filter)
+        self.var_xray_shape = tk.StringVar(value=self._cfg.xray_shape)
         self.var_max_hands = tk.IntVar(value=self._cfg.max_hands)
 
         self.var_scrcpy_path = tk.StringVar(value=self._cfg.scrcpy.scrcpy_path)
@@ -191,6 +195,22 @@ class PalmRigGUI(tk.Tk):
             cursor="hand2",
         )
         self.btn_dock_arm.pack(side=tk.LEFT, padx=(0, 6))
+
+        self.btn_dock_xray = tk.Button(
+            self.dock,
+            text="X-Ray",
+            command=self._toggle_xray_from_dock,
+            bg=BG_ELEVATED,
+            fg=FG_TEXT,
+            activebackground="#2B3242",
+            activeforeground=FG_TEXT,
+            font=("Segoe UI", 9),
+            relief=tk.FLAT,
+            padx=12,
+            pady=6,
+            cursor="hand2",
+        )
+        self.btn_dock_xray.pack(side=tk.LEFT, padx=(0, 6))
 
         tk.Button(
             self.dock,
@@ -362,6 +382,30 @@ class PalmRigGUI(tk.Tk):
             variable=self.var_arm_control,
             command=self._sync_arm_ui,
         ).pack(anchor="w", pady=2)
+        ttk.Checkbutton(
+            self.drawer,
+            text="X-Ray Portal Mode",
+            variable=self.var_xray,
+            command=self._sync_arm_ui,
+        ).pack(anchor="w", pady=2)
+
+        xray_row = ttk.Frame(self.drawer, style="Glass.TFrame")
+        xray_row.pack(fill=tk.X, pady=(2, 4))
+        ttk.Label(xray_row, text="X-Ray:").pack(side=tk.LEFT)
+        ttk.Combobox(
+            xray_row,
+            textvariable=self.var_xray_filter,
+            values=("hybrid", "thermal", "xray"),
+            state="readonly",
+            width=8,
+        ).pack(side=tk.RIGHT)
+        ttk.Combobox(
+            xray_row,
+            textvariable=self.var_xray_shape,
+            values=("auto", "rect", "circle"),
+            state="readonly",
+            width=7,
+        ).pack(side=tk.RIGHT, padx=(0, 4))
 
         hands_row = ttk.Frame(self.drawer, style="Glass.TFrame")
         hands_row.pack(fill=tk.X, pady=(4, 6))
@@ -439,6 +483,10 @@ class PalmRigGUI(tk.Tk):
         self.var_arm_control.set(not self.var_arm_control.get())
         self._sync_arm_ui()
 
+    def _toggle_xray_from_dock(self) -> None:
+        self.var_xray.set(not self.var_xray.get())
+        self._sync_arm_ui()
+
     def _sync_arm_ui(self) -> None:
         armed = bool(self.var_arm_control.get())
         if armed:
@@ -449,6 +497,11 @@ class PalmRigGUI(tk.Tk):
             self.var_pill_os.set("OS: DISARMED")
             self.lbl_os.configure(fg=FG_MUTED)
             self.btn_dock_arm.configure(text="Arm OS", bg=BG_ELEVATED, fg=FG_TEXT)
+
+        if self.var_xray.get():
+            self.btn_dock_xray.configure(text="X-Ray On", bg="#163242", fg="#28DCFF")
+        else:
+            self.btn_dock_xray.configure(text="X-Ray", bg=BG_ELEVATED, fg=FG_TEXT)
 
     def _browse_scrcpy(self) -> None:
         chosen = filedialog.askopenfilename(
@@ -507,6 +560,9 @@ class PalmRigGUI(tk.Tk):
             max_hands=int(self.var_max_hands.get()),
             show_rig=bool(self.var_show_rig.get()),
             show_hud=bool(self.var_show_hud.get()),
+            xray_enabled=bool(self.var_xray.get()),
+            xray_filter=self.var_xray_filter.get(),  # type: ignore[arg-type]
+            xray_shape=self.var_xray_shape.get(),  # type: ignore[arg-type]
             scrcpy=ScrcpyConfig(
                 scrcpy_path=self.var_scrcpy_path.get().strip(),
                 camera_facing=self.var_scrcpy_facing.get(),  # type: ignore[arg-type]
@@ -576,6 +632,7 @@ class PalmRigGUI(tk.Tk):
 
             self.after(0, lambda: self._set_status(f"{label}  ·  0.0 FPS", ok=None))
             renderer = RigRenderer()
+            xray_renderer = XRayPortalRenderer()
             classifier = GestureClassifier()
             debouncer = GestureDebouncer(min_frames=4)
             hud = HUDRenderer()
@@ -611,6 +668,13 @@ class PalmRigGUI(tk.Tk):
                         action_status = controller.process(hands, gestures)
 
                         rendered = renderer.draw(frame, hands) if self.var_show_rig.get() else frame
+                        if self.var_xray.get():
+                            rendered, _ = xray_renderer.draw(
+                                rendered,
+                                hands,
+                                filter_mode=self.var_xray_filter.get(),  # type: ignore[arg-type]
+                                shape_mode=self.var_xray_shape.get(),  # type: ignore[arg-type]
+                            )
                         if self.var_show_hud.get():
                             rendered = hud.draw(rendered, hands, gestures)
 

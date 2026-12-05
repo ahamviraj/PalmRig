@@ -36,6 +36,9 @@ class AppConfig:
     max_hands: int = 2
     show_rig: bool = True
     show_hud: bool = True
+    xray_enabled: bool = False
+    xray_filter: Literal["hybrid", "thermal", "xray"] = "hybrid"
+    xray_shape: Literal["auto", "rect", "circle"] = "auto"
     scrcpy: ScrcpyConfig = field(default_factory=ScrcpyConfig)
     actions: ActionConfig = field(default_factory=ActionConfig)
 
@@ -71,6 +74,9 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:
             max_hands=int(raw.get("max_hands", 2)),
             show_rig=bool(raw.get("show_rig", True)),
             show_hud=bool(raw.get("show_hud", True)),
+            xray_enabled=bool(raw.get("xray_enabled", False)),
+            xray_filter=raw.get("xray_filter", "hybrid"),
+            xray_shape=raw.get("xray_shape", "auto"),
             scrcpy=scrcpy_cfg,
             actions=actions_cfg,
         )

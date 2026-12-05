@@ -16,6 +16,7 @@ from .gui import launch_gui
 from .hud import HUDRenderer
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
+from .xray_portal import XRayPortalRenderer
 
 
 def parse_args() -> argparse.Namespace:
@@ -73,6 +74,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-mirror", action="store_true", help="Disable horizontal flip on live camera frames")
     parser.add_argument("--no-hud", action="store_true", help="Disable gesture HUD overlay")
     parser.add_argument("--control", action="store_true", help="Arm Phase 3 OS desktop control (mouse/scroll/keys)")
+    parser.add_argument("--xray", action="store_true", help="Enable X-Ray Portal mode inside thumb/index shapes")
+    parser.add_argument(
+        "--xray-filter",
+        choices=("hybrid", "thermal", "xray"),
+        default="hybrid",
+        help="X-Ray Portal filter preset (default: hybrid)",
+    )
+    parser.add_argument(
+        "--xray-shape",
+        choices=("auto", "rect", "circle"),
+        default="auto",
+        help="X-Ray Portal shape mode (default: auto = 2:Line, 3:Triangle, 4:Square/Quad)",
+    )
     parser.add_argument("--max-hands", type=int, default=2, help="Maximum hands to track (default: 2)")
     return parser.parse_args()
 
@@ -115,8 +129,12 @@ def run_live(
     max_hands: int,
     show_hud: bool,
     arm_control: bool,
+    xray: bool = False,
+    xray_filter: str = "hybrid",
+    xray_shape: str = "auto",
 ) -> int:
     renderer = RigRenderer()
+    xray_renderer = XRayPortalRenderer()
     classifier = GestureClassifier()
     debouncer = GestureDebouncer(min_frames=4)
     hud = HUDRenderer()
@@ -147,6 +165,13 @@ def run_live(
                 prev_time = now
 
                 rendered = renderer.draw(frame, hands)
+                if xray:
+                    rendered, _ = xray_renderer.draw(
+                        rendered,
+                        hands,
+                        filter_mode=xray_filter,  # type: ignore[arg-type]
+                        shape_mode=xray_shape,  # type: ignore[arg-type]
+                    )
                 if show_hud:
                     rendered = hud.draw(
                         rendered,
@@ -205,6 +230,9 @@ def main() -> int:
         max_hands=args.max_hands,
         show_hud=not args.no_hud,
         arm_control=args.control,
+        xray=args.xray,
+        xray_filter=args.xray_filter,
+        xray_shape=args.xray_shape,
     )
 
 
