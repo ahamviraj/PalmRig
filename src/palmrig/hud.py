@@ -34,7 +34,7 @@ class HUDRenderer:
             self._draw_hand_badge(canvas, hand, gesture, w, h)
 
         if fps is not None or source_label is not None or action_status is not None:
-            parts = ["PalmRig"]
+            parts = ["PalmRiG"]
             if source_label:
                 parts.append(f"[{source_label}]")
             parts.append(f"Hands: {len(hands)}")

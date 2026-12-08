@@ -39,7 +39,7 @@ class PalmRigGUI(tk.Tk):
 
     def __init__(self) -> None:
         super().__init__()
-        self.title("PalmRig — Hand Tracker & Anatomical Rig HUD")
+        self.title("PalmRiG — Hand Tracker & Holographic Rig HUD")
         self.geometry("1220x740")
         self.minsize(820, 560)
         self.configure(bg=BG_DARK)
@@ -112,7 +112,7 @@ class PalmRigGUI(tk.Tk):
             self,
             bg=BG_DARK,
             fg=FG_MUTED,
-            text="PalmRig\n\nClick Start below to begin tracking",
+            text="PalmRiG\n\nClick Start below to begin tracking",
             font=("Segoe UI", 13),
         )
         self.canvas_label.place(relx=0.0, rely=0.0, relwidth=1.0, relheight=1.0)
@@ -129,7 +129,7 @@ class PalmRigGUI(tk.Tk):
         self.top_pill.place(x=16, y=16, anchor="nw")
 
         tk.Label(self.top_pill, text="●", bg=BG_GLASS, fg=ACCENT_GOLD, font=("Segoe UI", 10)).pack(side=tk.LEFT)
-        tk.Label(self.top_pill, text=" PalmRig", bg=BG_GLASS, fg=FG_TEXT, font=("Segoe UI", 10, "bold")).pack(
+        tk.Label(self.top_pill, text=" PalmRiG", bg=BG_GLASS, fg=FG_TEXT, font=("Segoe UI", 10, "bold")).pack(
             side=tk.LEFT, padx=(2, 10)
         )
         self.lbl_meta = tk.Label(self.top_pill, textvariable=self.var_pill_meta, bg=BG_GLASS, fg=FG_MUTED, font=("Segoe UI", 9))

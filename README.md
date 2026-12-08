@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="brand-assets/banner.png" alt="PalmRig Banner" width="100%" />
+  <img src="brand-assets/banner.png" alt="PalmRiG Banner" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/ahamviraj/PalmRig/releases/tag/v1.0"><img src="https://img.shields.io/badge/Release-v1.0%20Windows%20.exe-FFC800?style=flat-square" alt="Release v1.0" /></a>
+  <a href="https://github.com/ahamviraj/PalmRig/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1%20Windows%20.exe-FFC800?style=flat-square" alt="Release v1.1" /></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-28DCFF?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3CCB7F?style=flat-square" alt="License: MIT" /></a>
   <a href="https://github.com/ahamviraj/PalmRig/stargazers"><img src="https://img.shields.io/github/stars/ahamviraj/PalmRig?style=flat-square&color=FFC800" alt="GitHub Stars" /></a>
@@ -15,9 +15,9 @@
 
 ---
 
-## Why PalmRig?
+## Why PalmRiG?
 
-Most hand-tracking demos draw plain red dots and sticks on a bare OpenCV window. **PalmRig** turns MediaPipe 21-landmark tracking into a full desktop tool:
+Most hand-tracking demos draw plain red dots and sticks on a bare OpenCV window. **PalmRiG** turns MediaPipe 21-landmark tracking into a full desktop tool:
 
 - **360° Holographic Sci-Fi Rig** — Razor-thin cyan (`#28DCFF`) & golden-amber (`#FFC800`) 3D phalangeal mesh, glowing knuckle/tip nodes, a 360° dual-ring wrist band, and an orbital biometric reticle that appears **only on the front palm** (keeping the back of the hand clean).
 - **11+ Gestures with Zero-Flicker Debouncing** — Scale- and rotation-invariant geometric classifier (`OPEN_PALM`, `FIST`, `POINT`, `PEACE`, `PINCH`, `OK`, `THUMBS_UP`, `GUN`, `SWAG`, `LOVE` 1-hand & 2-hand heart, `INSULT`).
@@ -38,7 +38,7 @@ Most hand-tracking demos draw plain red dots and sticks on a bare OpenCV window.
 ## Quickstart
 
 ### Option 1: Standalone Windows `.exe` (No Python Required)
-1. Download **`PalmRig.exe`** from [**Releases v1.0**](https://github.com/ahamviraj/PalmRig/releases/tag/v1.0).
+1. Download **`PalmRig.exe`** from [**Latest Release (v1.1)**](https://github.com/ahamviraj/PalmRig/releases/latest).
 2. Double-click `PalmRig.exe` — MediaPipe, OpenCV, `hand_landmarker.task`, and `scrcpy_with_adb` are all bundled.
 
 ### Option 2: Run from Source

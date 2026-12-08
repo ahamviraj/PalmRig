@@ -1,50 +1,68 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <radialGradient id="bg" cx="50%" cy="45%" r="65%">
-      <stop offset="0%" stop-color="#1E2433"/>
-      <stop offset="100%" stop-color="#0E1015"/>
+      <stop offset="0%" stop-color="#1A2233"/>
+      <stop offset="100%" stop-color="#0A0D14"/>
     </radialGradient>
+    <linearGradient id="cyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#66ECFF"/>
+      <stop offset="100%" stop-color="#28DCFF"/>
+    </linearGradient>
     <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFD84D"/>
+      <stop offset="0%" stop-color="#FFE066"/>
       <stop offset="100%" stop-color="#FFC800"/>
     </linearGradient>
   </defs>
+
   <rect width="512" height="512" rx="108" fill="url(#bg)"/>
-  <rect x="14" y="14" width="484" height="484" rx="96" fill="none" stroke="#FFC800" stroke-opacity="0.35" stroke-width="3"/>
+  <rect x="14" y="14" width="484" height="484" rx="96" fill="none" stroke="#28DCFF" stroke-opacity="0.40" stroke-width="3"/>
 
-  <!-- Outer palm silhouette -->
-  <polygon points="168,382 146,248 184,228 228,218 274,218 318,236 336,304 294,394"
-           fill="#FFC800" fill-opacity="0.08" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+  <!-- 360 holographic wrist band -->
+  <ellipse cx="242" cy="408" rx="92" ry="26" fill="none" stroke="#28DCFF" stroke-opacity="0.35" stroke-width="3"/>
+  <path d="M 150 408 A 92 26 0 0 0 334 408" fill="none" stroke="url(#cyan)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 164 420 A 84 22 0 0 0 320 420" fill="none" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
 
-  <!-- Fingers (Pinky, Ring, Middle, Index, Thumb) -->
-  <g stroke="url(#gold)" stroke-width="6" stroke-linecap="round" fill="none">
-    <line x1="154" y1="242" x2="132" y2="146"/>
-    <line x1="192" y1="224" x2="184" y2="102"/>
-    <line x1="238" y1="216" x2="242" y2="82"/>
-    <line x1="286" y1="224" x2="308" y2="108"/>
-    <line x1="328" y1="296" x2="404" y2="232"/>
+  <!-- Outer cyan palm wireframe -->
+  <polygon points="172,374 148,244 186,222 230,212 276,212 318,232 336,298 294,386"
+           fill="#28DCFF" fill-opacity="0.08" stroke="url(#cyan)" stroke-width="4.5" stroke-linejoin="round"/>
+
+  <!-- Golden radiating metacarpal bones -->
+  <g stroke="url(#gold)" stroke-width="3.5" stroke-linecap="round">
+    <line x1="234" y1="354" x2="156" y2="238"/>
+    <line x1="234" y1="354" x2="194" y2="220"/>
+    <line x1="234" y1="354" x2="238" y2="212"/>
+    <line x1="234" y1="354" x2="286" y2="220"/>
+    <line x1="234" y1="354" x2="328" y2="292"/>
   </g>
 
-  <!-- Radiating palmar vectors -->
-  <g stroke="#28DCFF" stroke-width="3.5" stroke-opacity="0.85">
-    <line x1="234" y1="358" x2="154" y2="242"/>
-    <line x1="234" y1="358" x2="192" y2="224"/>
-    <line x1="234" y1="358" x2="238" y2="216"/>
-    <line x1="234" y1="358" x2="286" y2="224"/>
-    <line x1="234" y1="358" x2="328" y2="296"/>
+  <!-- Cyan tapered finger cages + golden bone axes -->
+  <g stroke="url(#cyan)" stroke-width="3.5" stroke-linecap="round" fill="none">
+    <line x1="156" y1="238" x2="132" y2="142"/>
+    <line x1="194" y1="220" x2="184" y2="96"/>
+    <line x1="238" y1="212" x2="242" y2="76"/>
+    <line x1="286" y1="220" x2="308" y2="104"/>
+    <line x1="328" y1="292" x2="404" y2="226"/>
+  </g>
+  <g stroke="url(#gold)" stroke-width="2" stroke-linecap="round">
+    <line x1="156" y1="238" x2="132" y2="142"/>
+    <line x1="194" y1="220" x2="184" y2="96"/>
+    <line x1="238" y1="212" x2="242" y2="76"/>
+    <line x1="286" y1="220" x2="308" y2="104"/>
+    <line x1="328" y1="292" x2="404" y2="226"/>
   </g>
 
-  <!-- Orbital palmar reticle -->
-  <circle cx="242" cy="300" r="40" fill="none" stroke="#28DCFF" stroke-width="3.5" stroke-dasharray="42 18"/>
-  <circle cx="242" cy="300" r="20" fill="none" stroke="#FFC800" stroke-width="3.5"/>
-  <circle cx="242" cy="300" r="5" fill="#28DCFF"/>
+  <!-- Concentric orbital biometric reticle (front palm) -->
+  <circle cx="240" cy="294" r="44" fill="none" stroke="url(#cyan)" stroke-width="3.5" stroke-dasharray="46 18"/>
+  <circle cx="240" cy="294" r="25" fill="none" stroke="url(#gold)" stroke-width="3.5"/>
+  <circle cx="240" cy="294" r="10" fill="none" stroke="url(#cyan)" stroke-width="2.5"/>
+  <circle cx="240" cy="294" r="4" fill="#FFC800"/>
 
-  <!-- Fingertip target reticles -->
+  <!-- Glowing fingertip target nodes -->
   <g fill="#FFC800" stroke="#28DCFF" stroke-width="3">
-    <circle cx="132" cy="146" r="8"/>
-    <circle cx="184" cy="102" r="8"/>
-    <circle cx="242" cy="82" r="9"/>
-    <circle cx="308" cy="108" r="8"/>
-    <circle cx="404" cy="232" r="9"/>
+    <circle cx="132" cy="142" r="8"/>
+    <circle cx="184" cy="96" r="8"/>
+    <circle cx="242" cy="76" r="9"/>
+    <circle cx="308" cy="104" r="8"/>
+    <circle cx="404" cy="226" r="9"/>
   </g>
 </svg>
