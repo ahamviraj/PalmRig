@@ -120,11 +120,11 @@ PalmRig/
 
 ---
 
-## Contributing & License
+## Contributing, Sponsoring & License
 
-Contributions, issues, and feature ideas are welcome! Run the test suite before opening a PR:
-```bash
-pytest -v
-```
+Contributions, issues, and feature ideas are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+- **Run tests before opening a PR:** `pytest -v`
+- **Support the project:** Click **Sponsor** at the top of the repo or [sponsor `@ahamviraj`](https://github.com/sponsors/ahamviraj)
 
 Licensed under the **MIT License** — see [LICENSE](LICENSE).
