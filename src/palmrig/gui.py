@@ -17,7 +17,7 @@ from .camera import CameraSource, LocalCamera, ScrcpyCamera, list_scrcpy_cameras
 from .config import AppConfig, ScrcpyConfig, load_config, save_config
 from .gestures import GestureClassifier, GestureDebouncer
 from .hud import HUDRenderer
-from .paths import app_dir
+from .paths import app_dir, bundle_dir
 from .rig_renderer import RigRenderer
 from .tracker import HandTracker
 from .xray_portal import XRayPortalRenderer
@@ -43,6 +43,12 @@ class PalmRigGUI(tk.Tk):
         self.geometry("1220x740")
         self.minsize(820, 560)
         self.configure(bg=BG_DARK)
+        ico_path = bundle_dir() / "brand-assets" / "palmrig.ico"
+        if ico_path.exists():
+            try:
+                self.iconbitmap(str(ico_path))
+            except Exception:  # noqa: BLE001
+                pass
 
         self._cfg = load_config()
         self._running = False

@@ -116,6 +116,25 @@ hand-gestures/
 - **5.2 Binding & Sensitivity Dialog (`gui.py`):**
   - Modal `BindingEditorDialog` with per-gesture action dropdowns, EMA cursor smoothing, active-margin deadzone, scroll speed, and cooldown sliders, plus Reset Defaults and Apply & Save.
 
+### Phase 6: Face Masking (Privacy & Cyber-HUD)
+- **6.1 MediaPipe Face Detector & Masker (`face_mask.py`):**
+  - Wrap `mp.tasks.vision.FaceDetector` using `blaze_face_short_range.tflite` (auto-downloaded to `models/` via `paths.py`, and bundled into `PalmRig.exe`).
+  - Smooth detected face bounding boxes across frames (with slight padding) to prevent edge jitter and protect privacy at `30+ FPS`.
+  - Support 4 switchable presets (`blur`, `pixelate`, `solid`, `cyber`):
+    - `blur`: Strong Gaussian blur inside an elliptical/rounded face region.
+    - `pixelate`: Downsample + nearest-neighbor mosaic censorship.
+    - `solid`: Clean dark `#111318` privacy blackout.
+    - `cyber`: Dark translucent visor + golden-yellow (`#FFC800`) wireframe/eye-bar HUD mask with `PRIVACY MASK` tag.
+- **6.2 Pipeline Order & Privacy:**
+  - Apply face masking **before** `RigRenderer`, `XRayPortalRenderer`, and `HUDRenderer` so hand skeletons and gesture badges remain sharp even when hands cross in front of the face, and so saved snapshots are always privacy-masked when enabled.
+- **6.3 Config, GUI & CLI Integration:**
+  - Add `face_mask_enabled` and `face_mask_style` to `AppConfig` (`config.py`).
+  - Add **Face Mask** toggle button in the GUI bottom dock, plus toggle & style selector in the collapsible drawer (`gui.py`).
+  - Add `--face-mask` and `--face-mask-style {blur,pixelate,solid,cyber}` to CLI (`main.py`).
+- **6.4 Verification & Packaging:**
+  - Add unit tests (`tests/test_face_mask.py`) verifying all 4 presets on synthetic/image frames and `FaceMasker` lifecycle.
+  - Rebuild `PalmRig.exe` with `blaze_face_short_range.tflite` bundled, push to `main`, and update the GitHub Release.
+
 ---
 
 ## 5. Success Criteria

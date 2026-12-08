@@ -1,6 +1,8 @@
+![PalmRig Banner](brand-assets/banner.png)
+
 # PalmRig
 
-> Real-time Python hand tracker and gesture HUD featuring a custom golden-yellow anatomical wireframe & phalangeal rig.
+> Real-time Python hand tracker and gesture HUD featuring a razor-thin sci-fi anatomical wireframe & phalangeal rig.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
