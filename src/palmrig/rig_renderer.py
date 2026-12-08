@@ -144,18 +144,56 @@ class RigRenderer:
         gold: tuple[int, int, int],
         cyan: tuple[int, int, int],
     ) -> None:
+        """Draw a full 360-degree dual-ring holographic wrist band around the wrist."""
         wrist = pts[0]
         axis = pts[9] - pts[0]
         angle_deg = math.degrees(math.atan2(axis[1], axis[0])) + 90.0
-        rx = max(18, int(round(palm_scale * 0.36)))
-        ry = max(6, int(round(palm_scale * 0.11)))
+        angle_rad = math.radians(angle_deg)
+        rx = max(20, int(round(palm_scale * 0.38)))
+        ry = max(7, int(round(palm_scale * 0.13)))
         cx, cy = int(round(wrist[0])), int(round(wrist[1]))
 
+        # Offset lower ring slightly down along wrist axis
+        axis_norm = float(np.linalg.norm(axis))
+        down = (-axis / axis_norm) if axis_norm > 1e-3 else np.array([0.0, 1.0], dtype=np.float32)
+        band_gap = max(6, int(round(palm_scale * 0.055)))
+        cx2 = int(round(cx + down[0] * band_gap))
+        cy2 = int(round(cy + down[1] * band_gap))
+
+        # Back half of 360-degree band (180..360 deg, softer)
+        dim_cyan = (int(cyan[0] * 0.55), int(cyan[1] * 0.55), int(cyan[2] * 0.55))
+        cv2.ellipse(canvas, (cx, cy), (rx, ry), angle_deg, 180, 360, dim_cyan, 1, lineType=cv2.LINE_AA)
+        cv2.ellipse(canvas, (cx2, cy2), (int(rx * 1.04), ry), angle_deg, 185, 355, dim_cyan, 1, lineType=cv2.LINE_AA)
+
+        # Front half of 360-degree band (0..180 deg, bright segmented cyan + gold)
         for target, thick in ((canvas, 1), (glow, 2)):
             if target is None:
                 continue
-            cv2.ellipse(target, (cx, cy), (rx, ry), angle_deg, 15, 165, cyan, thick, lineType=cv2.LINE_AA)
-            cv2.ellipse(target, (cx, cy + 4), (int(rx * 0.86), ry), angle_deg, 30, 150, gold, thick, lineType=cv2.LINE_AA)
+            cv2.ellipse(target, (cx, cy), (rx, ry), angle_deg, 0, 180, cyan, thick, lineType=cv2.LINE_AA)
+            cv2.ellipse(target, (cx2, cy2), (int(rx * 1.04), ry), angle_deg, 8, 172, cyan, thick, lineType=cv2.LINE_AA)
+            cv2.ellipse(
+                target,
+                ((cx + cx2) // 2, (cy + cy2) // 2),
+                (int(rx * 1.08), int(ry * 1.05)),
+                angle_deg,
+                25,
+                155,
+                gold,
+                thick,
+                lineType=cv2.LINE_AA,
+            )
+
+        # Vertical cyber-band struts around the 360° collar
+        cos_a, sin_a = math.cos(angle_rad), math.sin(angle_rad)
+        for deg in range(0, 360, 30):
+            rad = math.radians(deg)
+            lx, ly = rx * math.cos(rad), ry * math.sin(rad)
+            px = lx * cos_a - ly * sin_a
+            py = lx * sin_a + ly * cos_a
+            p_top = (int(round(cx + px)), int(round(cy + py)))
+            p_bot = (int(round(cx2 + px * 1.04)), int(round(cy2 + py)))
+            col = cyan if deg <= 180 else dim_cyan
+            cv2.line(canvas, p_top, p_bot, col, 1, lineType=cv2.LINE_AA)
 
     def _draw_orbital_reticle(
         self,
@@ -235,11 +273,12 @@ class RigRenderer:
                 self._line_both(canvas, glow, l_pt, r_pt, cyan, thin)
                 cv2.circle(canvas, (jx, jy), 3, gold, 1, lineType=cv2.LINE_AA)
 
-        # Mid-phalanx wireframe rib lines for 3D cylindrical mesh depth
+        # Dense holographic wireframe mesh rungs (3 rungs per phalanx)
         for idx in range(len(joint_pts) - 1):
-            mid_l = 0.5 * (left_rail[idx] + left_rail[idx + 1])
-            mid_r = 0.5 * (right_rail[idx] + right_rail[idx + 1])
-            self._line_both(canvas, None, mid_l, mid_r, cyan, thin)
+            for t in (0.28, 0.56, 0.82):
+                rung_l = (1.0 - t) * left_rail[idx] + t * left_rail[idx + 1]
+                rung_r = (1.0 - t) * right_rail[idx] + t * right_rail[idx + 1]
+                self._line_both(canvas, None, rung_l, rung_r, cyan, thin)
 
         tip_dir = joint_pts[-1] - joint_pts[-2]
         tip_norm = float(np.linalg.norm(tip_dir))
