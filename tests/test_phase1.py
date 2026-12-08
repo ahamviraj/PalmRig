@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from palmrig import HandTracker, RigRenderer
+from palmrig.rig_renderer import is_front_palm
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,3 +64,16 @@ def test_rig_renderer_draws_golden_wireframe() -> None:
     # Rendered image must differ from original where golden lines were drawn.
     diff = np.abs(rendered.astype(np.int16) - frame.astype(np.int16)).sum()
     assert diff > 0
+
+
+def test_is_front_palm_distinguishes_palmar_and_dorsal() -> None:
+    palm_img = cv2.imread(str(ROOT / "palm-raw" / "left-palm.png"))
+    dorsal_img = cv2.imread(str(ROOT / "gesture-mock" / "insult.jpg"))
+    assert palm_img is not None and dorsal_img is not None
+
+    with HandTracker(running_mode="IMAGE", max_num_hands=1) as tracker:
+        palm_hand = tracker.detect(palm_img, mirrored=False)[0]
+        dorsal_hand = tracker.detect(dorsal_img, mirrored=False)[0]
+
+    assert is_front_palm(palm_hand) is True
+    assert is_front_palm(dorsal_hand) is False

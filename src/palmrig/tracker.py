@@ -32,6 +32,7 @@ class TrackedHand:
     score: float
     landmarks_px: list[tuple[int, int]]
     landmarks_norm: list[tuple[float, float, float]]
+    is_mirrored: bool = True
 
 
 def ensure_model(model_path: Path = DEFAULT_MODEL_PATH) -> Path:
@@ -150,6 +151,7 @@ class HandTracker:
                     score=score,
                     landmarks_px=landmarks_px,
                     landmarks_norm=landmarks_norm,
+                    is_mirrored=mirrored,
                 )
             )
 
