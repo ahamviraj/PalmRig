@@ -1,7 +1,8 @@
-"""Custom golden-yellow anatomical wireframe and phalangeal rig renderer."""
+"""Razor-thin sci-fi AI-vision FUI wireframe and biometric rig renderer."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import cv2
@@ -19,27 +20,28 @@ FINGER_CHAINS: tuple[tuple[int, ...], ...] = (
 )
 
 # Relative finger half-width multipliers (scaled against palm size).
-FINGER_WIDTH_RATIOS: tuple[float, ...] = (0.095, 0.075, 0.078, 0.072, 0.064)
+FINGER_WIDTH_RATIOS: tuple[float, ...] = (0.088, 0.068, 0.072, 0.066, 0.058)
 
 
 @dataclass(slots=True)
 class RigStyle:
-    """Visual styling for the anatomical wireframe rig."""
+    """Visual styling for the sci-fi AI-vision wireframe rig."""
 
-    color_bgr: tuple[int, int, int] = (0, 200, 255)  # Golden yellow (#FFC800)
-    contour_thickness: int = 2
-    axis_thickness: int = 2
-    joint_thickness: int = 2
+    color_bgr: tuple[int, int, int] = (0, 200, 255)      # Primary golden amber (#FFC800)
+    accent_bgr: tuple[int, int, int] = (255, 220, 40)    # Secondary cyan telemetry (#28DCFF)
+    contour_thickness: int = 1
+    axis_thickness: int = 1
+    joint_thickness: int = 1
 
 
 class RigRenderer:
-    """Draws the PalmRig anatomical wireframe overlay onto a BGR frame."""
+    """Draws a razor-thin sci-fi FUI anatomical wireframe & telemetry rig."""
 
     def __init__(self, style: RigStyle | None = None) -> None:
         self.style = style or RigStyle()
 
     def draw(self, frame_bgr: np.ndarray, hands: list[TrackedHand]) -> np.ndarray:
-        """Render the anatomical rig for all detected hands onto a copy of the frame."""
+        """Render the sci-fi wireframe rig for all detected hands onto a copy of the frame."""
         canvas = frame_bgr.copy()
         for hand in hands:
             self._draw_hand(canvas, hand)
@@ -54,27 +56,85 @@ class RigRenderer:
         if palm_scale < 10.0:
             return
 
-        color = self.style.color_bgr
-        c_thick = max(1, int(round(self.style.contour_thickness * max(1.0, palm_scale / 220.0))))
-        a_thick = max(1, int(round(self.style.axis_thickness * max(1.0, palm_scale / 240.0))))
+        gold = self.style.color_bgr
+        cyan = self.style.accent_bgr
+        thin = self.style.contour_thickness
 
-        # 1. Palmar anchor hub (lower-center palm) + radiating metacarpal lines
-        palm_anchor = 0.76 * pts[0] + 0.24 * pts[9]
-        for mcp_idx in (1, 5, 9, 13, 17):
-            self._line(canvas, palm_anchor, pts[mcp_idx], color, a_thick)
-
-        # 2. Outer palm envelope connecting wrist-heel, pinky, knuckles, thumb base
-        wrist_left = pts[0] + 0.18 * (pts[17] - pts[9])
-        wrist_right = pts[0] + 0.18 * (pts[1] - pts[5])
+        # 1. Subtle holographic palm polygon fill (~10% gold tint)
+        wrist_left = pts[0] + 0.16 * (pts[17] - pts[9])
+        wrist_right = pts[0] + 0.16 * (pts[1] - pts[5])
         palm_outline = np.array(
             [wrist_left, pts[17], pts[13], pts[9], pts[5], pts[2], pts[1], wrist_right],
             dtype=np.int32,
         )
-        cv2.polylines(canvas, [palm_outline], isClosed=True, color=color, thickness=c_thick, lineType=cv2.LINE_AA)
+        overlay = canvas.copy()
+        cv2.fillPoly(overlay, [palm_outline], gold)
+        cv2.addWeighted(overlay, 0.09, canvas, 0.91, 0.0, dst=canvas)
 
-        # 3. Phalangeal bone axes, outer finger rails, and joint cross-bars
-        for chain, width_ratio in zip(FINGER_CHAINS, FINGER_WIDTH_RATIOS):
-            self._draw_finger_rig(canvas, pts, chain, palm_scale * width_ratio, color, c_thick, a_thick)
+        # 2. Palmar hub + orbital biometric reticle + radiating vectors
+        palm_center = 0.56 * pts[0] + 0.44 * pts[9]
+        palm_anchor = 0.76 * pts[0] + 0.24 * pts[9]
+        for mcp_idx in (1, 5, 9, 13, 17):
+            self._line(canvas, palm_anchor, pts[mcp_idx], gold, thin)
+        # Cross-knuckle structural mesh lines
+        for a, b in ((1, 5), (5, 9), (9, 13), (13, 17)):
+            self._line(canvas, pts[a], pts[b], cyan, thin)
+
+        self._draw_orbital_reticle(canvas, palm_center, palm_scale, gold, cyan)
+
+        # Outer palm wireframe envelope
+        cv2.polylines(canvas, [palm_outline], isClosed=True, color=gold, thickness=thin, lineType=cv2.LINE_AA)
+
+        # 3. Thin phalangeal bone axes, tapered outer rails, joint nodes & tip reticles
+        for finger_idx, (chain, width_ratio) in enumerate(zip(FINGER_CHAINS, FINGER_WIDTH_RATIOS)):
+            self._draw_finger_rig(
+                canvas,
+                pts,
+                chain,
+                palm_scale * width_ratio,
+                gold,
+                cyan,
+                thin,
+                is_primary_tip=(finger_idx in (0, 1)),
+            )
+
+        # 4. Corner-bracket FUI target lock around the hand
+        self._draw_target_brackets(canvas, pts, hand, palm_scale, cyan)
+
+    def _draw_orbital_reticle(
+        self,
+        canvas: np.ndarray,
+        center: np.ndarray,
+        palm_scale: float,
+        gold: tuple[int, int, int],
+        cyan: tuple[int, int, int],
+    ) -> None:
+        cx, cy = int(round(center[0])), int(round(center[1]))
+        r_outer = max(12, int(round(palm_scale * 0.22)))
+        r_inner = max(6, int(round(palm_scale * 0.11)))
+
+        # Segmented outer orbital arcs (4 quadrants)
+        for start_deg in (15, 105, 195, 285):
+            cv2.ellipse(
+                canvas,
+                (cx, cy),
+                (r_outer, r_outer),
+                0,
+                start_deg,
+                start_deg + 60,
+                cyan,
+                1,
+                lineType=cv2.LINE_AA,
+            )
+
+        # Inner ring + crosshair ticks
+        cv2.circle(canvas, (cx, cy), r_inner, gold, 1, lineType=cv2.LINE_AA)
+        cv2.circle(canvas, (cx, cy), 2, cyan, -1, lineType=cv2.LINE_AA)
+        tick = max(4, r_inner // 2)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            p0 = (cx + dx * (r_inner + 2), cy + dy * (r_inner + 2))
+            p1 = (cx + dx * (r_inner + 2 + tick), cy + dy * (r_inner + 2 + tick))
+            cv2.line(canvas, p0, p1, cyan, 1, lineType=cv2.LINE_AA)
 
     def _draw_finger_rig(
         self,
@@ -82,21 +142,22 @@ class RigRenderer:
         pts: np.ndarray,
         chain: tuple[int, ...],
         base_half_width: float,
-        color: tuple[int, int, int],
-        c_thick: int,
-        a_thick: int,
+        gold: tuple[int, int, int],
+        cyan: tuple[int, int, int],
+        thin: int,
+        *,
+        is_primary_tip: bool,
     ) -> None:
         joint_pts = [pts[i] for i in chain]
 
         # Central longitudinal bone axis
         for p0, p1 in zip(joint_pts[:-1], joint_pts[1:]):
-            self._line(canvas, p0, p1, color, a_thick)
+            self._line(canvas, p0, p1, cyan, thin)
 
         left_rail: list[np.ndarray] = []
         right_rail: list[np.ndarray] = []
 
-        # Taper slightly from MCP toward fingertip
-        taper_factors = (1.05, 0.96, 0.88, 0.72)
+        taper_factors = (1.02, 0.92, 0.82, 0.66)
         for idx, pt in enumerate(joint_pts):
             if idx == 0:
                 tangent = joint_pts[1] - joint_pts[0]
@@ -118,20 +179,66 @@ class RigRenderer:
             left_rail.append(l_pt)
             right_rail.append(r_pt)
 
-            # Horizontal/perpendicular joint divider bar at each knuckle/joint
+            # Thin joint divider cross-bar + precision joint node circle
+            jx, jy = int(round(pt[0])), int(round(pt[1]))
             if idx < len(joint_pts) - 1:
-                self._line(canvas, l_pt, r_pt, color, self.style.joint_thickness)
+                self._line(canvas, l_pt, r_pt, gold, thin)
+                cv2.circle(canvas, (jx, jy), 3, cyan, 1, lineType=cv2.LINE_AA)
 
-        # Draw outer finger contour rails + fingertip arch
+        # Tapered outer finger contour + pointed sci-fi tip cap
         tip_dir = joint_pts[-1] - joint_pts[-2]
         tip_norm = float(np.linalg.norm(tip_dir))
-        tip_cap = joint_pts[-1] + (tip_dir / tip_norm * (base_half_width * 0.55) if tip_norm > 1e-3 else 0)
+        tip_cap = joint_pts[-1] + (tip_dir / tip_norm * (base_half_width * 0.50) if tip_norm > 1e-3 else 0)
 
         contour = np.array(
             left_rail + [tip_cap] + list(reversed(right_rail)),
             dtype=np.int32,
         )
-        cv2.polylines(canvas, [contour], isClosed=False, color=color, thickness=c_thick, lineType=cv2.LINE_AA)
+        cv2.polylines(canvas, [contour], isClosed=False, color=gold, thickness=thin, lineType=cv2.LINE_AA)
+
+        # Fingertip target lock reticle
+        tx, ty = int(round(joint_pts[-1][0])), int(round(joint_pts[-1][1]))
+        tip_r = 5 if is_primary_tip else 4
+        cv2.circle(canvas, (tx, ty), tip_r, cyan, 1, lineType=cv2.LINE_AA)
+        cv2.circle(canvas, (tx, ty), 2, gold, -1, lineType=cv2.LINE_AA)
+
+    @staticmethod
+    def _draw_target_brackets(
+        canvas: np.ndarray,
+        pts: np.ndarray,
+        hand: TrackedHand,
+        palm_scale: float,
+        cyan: tuple[int, int, int],
+    ) -> None:
+        h, w = canvas.shape[:2]
+        pad = max(12, int(round(palm_scale * 0.12)))
+        min_x = max(4, int(np.min(pts[:, 0])) - pad)
+        min_y = max(4, int(np.min(pts[:, 1])) - pad)
+        max_x = min(w - 5, int(np.max(pts[:, 0])) + pad)
+        max_y = min(h - 5, int(np.max(pts[:, 1])) + pad)
+
+        arm = max(10, int(round(palm_scale * 0.14)))
+        corners = (
+            ((min_x, min_y), (min_x + arm, min_y), (min_x, min_y + arm)),
+            ((max_x, min_y), (max_x - arm, min_y), (max_x, min_y + arm)),
+            ((min_x, max_y), (min_x + arm, max_y), (min_x, max_y - arm)),
+            ((max_x, max_y), (max_x - arm, max_y), (max_x, max_y - arm)),
+        )
+        for origin, p_h, p_v in corners:
+            cv2.line(canvas, origin, p_h, cyan, 1, lineType=cv2.LINE_AA)
+            cv2.line(canvas, origin, p_v, cyan, 1, lineType=cv2.LINE_AA)
+
+        telemetry = f"VEC::{hand.handedness[:1].upper()}  {int(hand.score * 100)}%"
+        cv2.putText(
+            canvas,
+            telemetry,
+            (min_x + 4, max(16, min_y - 6)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.38,
+            cyan,
+            1,
+            cv2.LINE_AA,
+        )
 
     @staticmethod
     def _line(
