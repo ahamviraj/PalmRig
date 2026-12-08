@@ -1,84 +1,130 @@
-![PalmRig Banner](brand-assets/banner.png)
+<p align="center">
+  <img src="brand-assets/banner.png" alt="PalmRig Banner" width="100%" />
+</p>
 
-# PalmRig
+<p align="center">
+  <a href="https://github.com/ahamviraj/PalmRig/releases/tag/v1.0"><img src="https://img.shields.io/badge/Release-v1.0%20Windows%20.exe-FFC800?style=flat-square" alt="Release v1.0" /></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-28DCFF?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3CCB7F?style=flat-square" alt="License: MIT" /></a>
+  <a href="https://github.com/ahamviraj/PalmRig/stargazers"><img src="https://img.shields.io/github/stars/ahamviraj/PalmRig?style=flat-square&color=FFC800" alt="GitHub Stars" /></a>
+</p>
 
-> Real-time Python hand tracker and gesture HUD featuring a razor-thin sci-fi anatomical wireframe & phalangeal rig.
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-
----
-
-## Overview
-
-**PalmRig** tracks left and right hands in real time using **MediaPipe Hands** and **OpenCV**, rendering a custom anatomical wireframe rig—inspired by the golden-yellow phalangeal and palmar line mockups in [`mock-tracked/`](mock-tracked/)—and classifying hand gestures on a live HUD.
-
-### Project Phases
-1. **Visual Tracker & HUD (Current Focus):** Live webcam hand tracking, custom golden-yellow wireframe rig renderer, and stabilized gesture recognition HUD.
-2. **Desktop / OS Controller (Planned):** Map recognized gestures to cursor movement, clicks, scrolling, media controls, and custom keyboard shortcuts.
+<h3 align="center">
+  Real-time Python hand tracker featuring a 360° sci-fi holographic wireframe rig, 11+ stabilized gestures, X-Ray Portal mode, Android <code>scrcpy</code> camera streaming, and OS desktop control.
+</h3>
 
 ---
 
-## Reference Assets
+## Why PalmRig?
 
-| Folder | Description |
-| :--- | :--- |
-| [`mock-tracked/`](mock-tracked/) | Target golden-yellow anatomical wireframe & joint-grid overlay on left & right palms |
-| [`palm-clean/`](palm-clean/) | Background-removed left & right palm cutouts for calibration and testing |
-| [`palm-raw/`](palm-raw/) | Raw left & right palm photos for real-world lighting & background testing |
+Most hand-tracking demos draw plain red dots and sticks on a bare OpenCV window. **PalmRig** turns MediaPipe 21-landmark tracking into a full desktop tool:
 
----
-
-## Roadmap
-
-See [PLAN.md](PLAN.md) for the full architecture and engineering plan.
-
-- [x] Reference palm assets (`palm-raw/`, `palm-clean/`, `mock-tracked/`)
-- [x] Project architecture & engineering plan (`PLAN.md`)
-- [x] Phase 1: MediaPipe 21-landmark tracker + custom anatomical rig renderer + Desktop GUI
-- [x] Phase 2: Geometric gesture classifier, temporal debouncing & live HUD
-- [x] Phase 3: Configurable Desktop / OS gesture controller (`pynput`)
-- [x] Phase 4: Static image test suite & CLI packaging (`pyproject.toml`)
-- [x] Phase 5: GUI Binding & Sensitivity Editor (live gesture rebinding, smoothing & deadzone sliders)
+- **360° Holographic Sci-Fi Rig** — Razor-thin cyan (`#28DCFF`) & golden-amber (`#FFC800`) 3D phalangeal mesh, glowing knuckle/tip nodes, a 360° dual-ring wrist band, and an orbital biometric reticle that appears **only on the front palm** (keeping the back of the hand clean).
+- **11+ Gestures with Zero-Flicker Debouncing** — Scale- and rotation-invariant geometric classifier (`OPEN_PALM`, `FIST`, `POINT`, `PEACE`, `PINCH`, `OK`, `THUMBS_UP`, `GUN`, `SWAG`, `LOVE` 1-hand & 2-hand heart, `INSULT`).
+- **X-Ray Portal Mode** — Frame live shapes with your thumbs & index fingers (**2 pts** → Line, **3 pts** → Triangle, **4 pts** → Square/Quad, plus `rect`/`circle`) filled with a live `hybrid`, `thermal`, or `xray` filter.
+- **OS Desktop Control + Live Binding Editor** — Safety-armed cursor movement, click & drag, vertical scroll, right-click, and media keys with live sensitivity/deadzone sliders.
+- **Use Your Phone as a Camera (`scrcpy`)** — Stream any connected Android device's front or back camera over a zero-temp-file Windows named pipe.
 
 ---
 
-## Quickstart (Setup)
+## Visual Concepts & UI
 
+| Holographic Rig Concept | Minimal Floating-HUD GUI |
+| :---: | :---: |
+| <img src="inspiration/palmrig-dual-view-wireframe.jpg" alt="Holographic Wireframe Concept" width="420" /> | <img src="inspiration/palmrig-ui-reimagined.png" alt="PalmRig Floating HUD UI" width="420" /> |
+
+---
+
+## Quickstart
+
+### Option 1: Standalone Windows `.exe` (No Python Required)
+1. Download **`PalmRig.exe`** from [**Releases v1.0**](https://github.com/ahamviraj/PalmRig/releases/tag/v1.0).
+2. Double-click `PalmRig.exe` — MediaPipe, OpenCV, `hand_landmarker.task`, and `scrcpy_with_adb` are all bundled.
+
+### Option 2: Run from Source
 ```bash
-# Clone the repository
 git clone https://github.com/ahamviraj/PalmRig.git
 cd PalmRig
 
-# Create and activate a virtual environment
 python -m venv .venv
 # Windows:
 .venv\Scripts\activate
 # macOS / Linux:
 # source .venv/bin/activate
 
-# Install PalmRig (editable) + dependencies
+pip install -r requirements.txt
 pip install -e .
 
-# Launch the desktop GUI (with configurable Local & scrcpy camera settings + OS Control)
+# Launch the floating-HUD desktop GUI
 palmrig-gui
+```
 
-# Or via CLI:
+### CLI Examples
+```bash
 # Default: local machine webcam
 palmrig
 
-# Arm Phase 3 OS control (mouse / scroll / keys)
+# Stream connected Android phone camera via scrcpy_with_adb
+palmrig --scrcpy --scrcpy-facing front
+
+# Enable X-Ray Portal mode with thermal/x-ray hybrid filter
+palmrig --xray --xray-filter hybrid --xray-shape auto
+
+# Arm Phase 3 OS desktop control (mouse, drag, scroll, media keys)
 palmrig --control
 
-# Connected Android device camera via scrcpy_with_adb
-palmrig --scrcpy
-# Optional scrcpy flags:
-# palmrig --scrcpy --scrcpy-facing back --scrcpy-size 1280x720 --scrcpy-fps 30
-# palmrig --scrcpy-list
+# Run on a static image
+palmrig --image palm-raw/left-palm.png --output out.png
 ```
 
 ---
 
-## License
+## Supported Gestures & Default OS Bindings
 
-This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
+| Gesture | Default OS Action | Description |
+| :--- | :--- | :--- |
+| `POINT` | `cursor_move` | Smooth EMA-filtered cursor tracking |
+| `PINCH` | `left_click_drag` | Left click & drag (releases when opened) |
+| `PEACE` | `scroll_mode` | Vertical scroll up/down |
+| `OK` | `right_click` | Cooldown-gated right click |
+| `THUMBS_UP` | `key:volume_up` | Media volume up |
+| `GUN` / `SWAG` / `LOVE` / `INSULT` | `neutral` | Custom-bindable in **Edit Bindings & Sensitivity...** |
+| `OPEN_PALM` / `FIST` | `neutral` | Safe idle / pause state |
+
+---
+
+## Project Structure
+
+```text
+PalmRig/
+├── brand-assets/       # Logo (SVG/PNG/ICO), README banner & 1280x640 social preview
+├── gesture-mock/       # Reference images for GUN, INSULT, LOVE, SWAG
+├── inspiration/        # UI & holographic dual-view concept art
+├── palm-clean/         # Background-removed palm test fixtures
+├── palm-raw/           # Raw palm test photos
+├── scrcpy_with_adb/    # Bundled scrcpy 5.0.1 + adb for Android camera streaming
+├── src/palmrig/        # Core tracker, holographic rig renderer, gestures, X-Ray, OS actions & GUI
+└── tests/              # 35 pytest unit & integration tests
+```
+
+---
+
+## Roadmap
+
+- [x] **Phase 1:** MediaPipe 21-landmark tracker + Desktop GUI + Android `scrcpy` camera support
+- [x] **Phase 2:** 11+ geometric gestures, two-hand `LOVE` detection, temporal debouncing & live HUD
+- [x] **Phase 3:** Safety-armed OS desktop controller (`pynput`)
+- [x] **Phase 4:** `pyproject.toml` packaging, CLI entrypoints & standalone Windows `.exe` (`v1.0`)
+- [x] **Phase 5:** Live GUI Binding & Sensitivity Editor + X-Ray Portal + 360° holographic rig
+- [ ] **Phase 6:** Privacy & Cyber-HUD Face Masking (`blur`, `pixelate`, `solid`, `cyber`) — see [PLAN.md](PLAN.md)
+
+---
+
+## Contributing & License
+
+Contributions, issues, and feature ideas are welcome! Run the test suite before opening a PR:
+```bash
+pytest -v
+```
+
+Licensed under the **MIT License** — see [LICENSE](LICENSE).
